@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from .. import files, theme
 from .highlighter import RamenHighlighter
+from .hover import type_text
 
 INDENT = 4
 AUTO_SAVE_MS = 1000  # quiet time after the last key press
@@ -318,10 +319,33 @@ class CodeEditor(QPlainTextEdit):
                 found.append(problem)
         return found
 
+    def type_at(self, point: QPoint) -> str | None:
+        """"name: type" for what is under this point, if its line is as ramen saw it."""
+        if not self.facts_of or self.facts_of[0] != self.path:
+            return None
+        cursor = self.cursorForPosition(point)
+        block = cursor.block()
+        position = cursor.positionInBlock()
+        if point.x() < self.cursorRect(cursor).left():
+            position -= 1  # the nearest place between characters was after this one
+        area = self.blockBoundingGeometry(block).translated(self.contentOffset())
+        if not (0 <= position < block.length() - 1 and area.top() <= point.y() < area.bottom()):
+            return None
+        lines = self.facts_of[1].split("\n")
+        number = block.blockNumber()
+        if number >= len(lines) or lines[number] != block.text():
+            return None
+        units = block.text().encode("utf-16-le", errors="surrogatepass")[: 2 * position]
+        index = len(units.decode("utf-16-le", errors="ignore"))  # Qt's units to characters
+        return type_text(self.facts.typed, lines, number + 1, index)
+
     def viewportEvent(self, event):
         if event.type() == QEvent.Type.ToolTip:
             if found := self.problems_at(event.pos()):
                 QToolTip.showText(event.globalPos(), tip(found), self.viewport())
+            elif found := self.type_at(event.pos()):
+                text = f"<p style='white-space: pre-wrap'>{html.escape(found)}</p>"
+                QToolTip.showText(event.globalPos(), text, self.viewport())
             else:
                 QToolTip.hideText()
             return True

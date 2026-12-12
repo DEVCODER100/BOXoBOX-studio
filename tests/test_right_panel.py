@@ -4,7 +4,11 @@ import shutil
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QPoint, QSettings
+from PySide6.QtGui import QTextCursor
+
+from studio.editor.code_editor import utf16_offset
+from studio.editor.hover import expression_at
 
 EXAMPLES = Path(__file__).parent / "examples"
 LIMIT = 60_000  # ms
@@ -147,3 +151,53 @@ def test_the_panel_follows_the_tab_and_says_why_it_is_empty(open_example, qtbot)
 
     window.editor_area.new_file()
     assert window.right_panel.variables.note.text() == "No variables yet"
+
+
+# Hover
+
+
+def hover(editor, line, word, after=0):
+    """The type shown with the mouse on the first letter of `word` in `line`."""
+    block = editor.document().findBlockByNumber(line - 1)
+    index = block.text().index(word, after)
+    cursor = QTextCursor(block)
+    cursor.setPosition(block.position() + utf16_offset(block.text(), index + 1))
+    left = editor.cursorRect(cursor)
+    return editor.type_at(QPoint(left.x() + 2, left.center().y()))
+
+
+def test_hover_shows_the_right_type(open_example, qtbot):
+    window, editor = open_example("shapes.rmn")
+    answered(window, qtbot)
+    assert hover(editor, 4, "result") == "result: int"  # where it is declared
+    assert hover(editor, 5, "n ") == "n: int"
+    assert hover(editor, 5, "numbers") == "numbers: list[int]"
+    assert hover(editor, 6, "+") == "result + n: int"
+    assert hover(editor, 13, "title") == "title: str"
+    assert hover(editor, 13, '"') == '"🍜 sum": str'
+    assert hover(editor, 13, "title", after=25) is None  # in the comment
+    assert hover(editor, 15, "title") == "title: str"
+    assert hover(editor, 15, "scores") == "scores: list[int]"
+    assert hover(editor, 15, "total") == "total( scores ): int"  # spaces differ
+    assert hover(editor, 10, "name") is None  # not a typed function
+    assert hover(editor, 17, "main") is None
+
+
+def test_hover_is_quiet_on_a_line_that_changed(open_example, qtbot):
+    window, editor = open_example("shapes.rmn")
+    answered(window, qtbot)
+    editor.go_to(5, 1)
+    editor.insertPlainText(" ")
+    assert hover(editor, 5, "numbers") is None
+    assert hover(editor, 6, "result") == "result: int"
+
+
+def test_hover_finds_expressions_in_f_strings_and_not_in_plain_strings():
+    expressions = [(1, 'f"{p.get()} x"', "str"), (1, "p.get()", "int"), (1, "p", "P"),
+                   (1, "x", "bool")]
+    line = "print(f'{p.get()} x', \"x\", x)"
+    assert expression_at(expressions, line, 1, line.index("p.")) == ("p", "P")
+    assert expression_at(expressions, line, 1, line.index("get")) == ("p.get()", "int")
+    assert expression_at(expressions, line, 1, line.index(" x'") + 1) == ("f'{p.get()} x'", "str")
+    assert expression_at(expressions, line, 1, line.index('"x"') + 1) is None
+    assert expression_at(expressions, line, 1, len(line) - 2) == ("x", "bool")
