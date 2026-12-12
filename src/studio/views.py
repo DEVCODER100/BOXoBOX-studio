@@ -44,7 +44,12 @@ class ViewControl(QObject):
         if not isinstance(data, dict):
             self._failed("IR view", source, result.err or "ramen gave no answer that can be read.")
             return
-        self._show("IR", source, ir_text(data, result.err))
+        try:
+            text = ir_text(data, result.err)
+        except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+            self._failed("IR view", source, "ramen's answer could not be read.")
+            return
+        self._show("IR", source, text)
 
     def c_view(self) -> None:
         window = self.window

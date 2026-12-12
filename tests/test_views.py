@@ -102,3 +102,19 @@ def test_c_view_of_a_file_that_cannot_be_compiled(open_example, qtbot):
 def test_without_a_file(window):
     window.actions_by_id["view.ir"].trigger()
     assert window.status_bar.note.text() == "Open a file first"
+
+
+def test_an_ir_answer_of_the_wrong_shape_is_a_message(make_window, tmp_path, qtbot):
+    fake = tmp_path / "ramen"
+    fake.write_text("#!/bin/sh\necho '{\"functions\": [1]}'\n", "utf-8")
+    fake.chmod(0o755)
+    path = tmp_path / "a.rmn"
+    path.write_text("print(1)\n", "utf-8")
+    window = make_window()
+    window.tools.set_path("ramen", str(fake))
+    assert window.open_path(path)
+    window.actions_by_id["view.ir"].trigger()
+    qtbot.waitUntil(lambda: window.status_bar.result.text() == "IR view failed", timeout=20_000)
+    window.output_panel.flush()
+    assert "could not be read" in window.output_panel.text.toPlainText()
+    assert len(window.editor_area.editors()) == 1
