@@ -134,6 +134,16 @@ QPushButton[kind="activity"] {{ border: 0; border-left: 2px solid transparent; b
 QPushButton[kind="activity"]:hover, QPushButton[kind="activity"]:focus {{ background: {RAISED}; }}
 QPushButton[kind="activity"][active="true"] {{ border-left-color: {PINK}; }}
 
+QTabBar {{ background: transparent; }}
+QTabBar::tab {{
+    background: transparent; color: {MUTED}; padding: 8px 8px 8px 18px; margin-right: 4px;
+    border-top: 1px solid transparent;
+    border-top-left-radius: {RADIUS}px; border-top-right-radius: {RADIUS}px;
+}}
+QTabBar::tab:selected {{ background: {PANEL}; color: {TEXT}; border-top-color: {PINK}; }}
+QPushButton[kind="tabClose"] {{ color: {MUTED}; padding: 0 5px; margin-right: 6px; border: 0; }}
+QPushButton[kind="tabClose"]:hover {{ color: {TEXT}; background: {RAISED}; }}
+
 QPushButton[kind="section"] {{ border: 0; border-radius: {RADIUS - 1}px; }}
 QPushButton[kind="section"]:hover, QPushButton[kind="section"]:focus {{ background: {RAISED}; }}
 

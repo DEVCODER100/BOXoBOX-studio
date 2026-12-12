@@ -1,33 +1,128 @@
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
+from pathlib import Path
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QStackedWidget, QTabBar, QVBoxLayout, QWidget
 
 from .. import theme
-from ..widgets import label
+from ..editor.code_editor import CodeEditor
+from ..widgets import button, label
 
 
 class EditorArea(QFrame):
-    """The tab strip and the editor. The editor itself comes in Part 2."""
+    """The tab strip and, under it, the editor of the chosen tab."""
+
+    current_changed = Signal()  # another tab, or another name for this one
+    close_requested = Signal(object)  # an editor
+    opened = Signal(object)  # a new editor
 
     def __init__(self):
         super().__init__()
         self.setProperty("panel", True)
         self.setMinimumSize(theme.EDITOR_MIN_WIDTH, theme.EDITOR_MIN_HEIGHT)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-        layout = QVBoxLayout(self)
+        self._editors: list[CodeEditor] = []
+        self._untitled = 0
+        self.layout_ = layout = QVBoxLayout(self)
         layout.setContentsMargins(1, 1, 1, 1)
         layout.setSpacing(0)
 
         self.tab_strip = QFrame()
         self.tab_strip.setObjectName("tabStrip")
         self.tab_strip.setFixedHeight(theme.TAB_STRIP_HEIGHT)
-        tabs = QHBoxLayout(self.tab_strip)
-        tabs.setContentsMargins(10, 8, 10, 0)
-        tabs.addStretch()
+        row = QHBoxLayout(self.tab_strip)
+        row.setContentsMargins(10, 8, 10, 0)
+        self.tabs = QTabBar()
+        self.tabs.setDrawBase(False)
+        self.tabs.setExpanding(False)
+        self.tabs.setUsesScrollButtons(True)
+        self.tabs.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.tabs.currentChanged.connect(self._show_current)
+        row.addWidget(self.tabs, 0, Qt.AlignmentFlag.AlignBottom)
+        row.addStretch()
         layout.addWidget(self.tab_strip)
 
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self._empty_page())
+        layout.addWidget(self.stack, 1)
+
+    def _empty_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
         layout.addStretch()
         for text in ("No file open", "Open a file with Ctrl+O"):
-            hint = label(text, tone="muted")
-            layout.addWidget(hint, 0, Qt.AlignmentFlag.AlignHCenter)
-            layout.addSpacing(6)
+            layout.addWidget(label(text, tone="muted"), 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch()
+        return page
+
+    def editors(self) -> list[CodeEditor]:
+        return list(self._editors)
+
+    def current(self) -> CodeEditor | None:
+        index = self.tabs.currentIndex()
+        return self._editors[index] if 0 <= index < len(self._editors) else None
+
+    def find_path(self, path: Path) -> CodeEditor | None:
+        wanted = path.resolve()
+        return next((e for e in self._editors if e.path and e.path.resolve() == wanted), None)
+
+    def name_of(self, editor: CodeEditor) -> str:
+        return editor.path.name if editor.path else editor.untitled
+
+    def new_file(self) -> CodeEditor:
+        self._untitled += 1
+        editor = CodeEditor()
+        editor.untitled = f"Untitled {self._untitled}"
+        return self._add(editor)
+
+    def open_file(self, path: Path) -> CodeEditor:
+        """Show the file, in its own tab if it has one. Raises files.FileError."""
+        editor = self.find_path(path)
+        if editor is None:
+            return self._add(CodeEditor(path.absolute()))
+        self.show_editor(editor)
+        return editor
+
+    def _add(self, editor: CodeEditor) -> CodeEditor:
+        self._editors.append(editor)
+        self.stack.addWidget(editor)
+        index = self.tabs.addTab("")
+        close = button("×", "tabClose")
+        close.setAccessibleName("Close tab")
+        close.setToolTip("Close (Ctrl+W)")
+        close.clicked.connect(lambda _=False, e=editor: self.close_requested.emit(e))
+        self.tabs.setTabButton(index, QTabBar.ButtonPosition.RightSide, close)
+        editor.document().modificationChanged.connect(lambda _=False, e=editor: self.retitle(e))
+        self.retitle(editor)
+        self.opened.emit(editor)
+        self.show_editor(editor)
+        return editor
+
+    def show_editor(self, editor: CodeEditor) -> None:
+        self.tabs.setCurrentIndex(self._editors.index(editor))
+        self._show_current()
+        editor.setFocus()
+
+    def retitle(self, editor: CodeEditor) -> None:
+        if editor not in self._editors:
+            return
+        index = self._editors.index(editor)
+        dot = "• " if editor.is_modified() else ""
+        self.tabs.setTabText(index, dot + self.name_of(editor).replace("&", "&&"))
+        self.tabs.setTabToolTip(index, str(editor.path or "Not saved yet"))
+
+    def remove(self, editor: CodeEditor) -> None:
+        index = self._editors.index(editor)
+        editor.timer.stop()
+        del self._editors[index]  # first: removeTab picks the next tab
+        self.stack.removeWidget(editor)
+        self.tabs.removeTab(index)
+        editor.deleteLater()
+        self._show_current()
+
+    def _show_current(self, _index: int = 0) -> None:
+        editor = self.current()
+        if editor is None:
+            self.stack.setCurrentIndex(0)
+        else:
+            self.stack.setCurrentWidget(editor)
+        self.current_changed.emit()

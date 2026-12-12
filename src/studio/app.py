@@ -4,7 +4,7 @@ import argparse
 import os
 import sys
 
-from PySide6.QtCore import QLoggingCategory
+from PySide6.QtCore import QLoggingCategory, QSettings
 from PySide6.QtWidgets import QApplication
 
 from . import icons, theme
@@ -53,7 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     quiet_qt_warnings()
     app = QApplication.instance() or QApplication(sys.argv[:1])
     setup_app(app)
-    window = MainWindow()
+    # A screenshot shows the empty app, and leaves what is remembered alone.
+    settings = None if args.screenshot else QSettings("boxobox-studio", "boxobox-studio")
+    window = MainWindow(settings)
 
     if args.screenshot:
         if save_screenshot(app, window, args.screenshot):
@@ -64,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     screen = app.primaryScreen().availableGeometry()
     window.resize(min(theme.WINDOW_WIDTH, screen.width()), min(theme.WINDOW_HEIGHT, screen.height()))
     window.show()
+    window.restore_session()
     return app.exec()
 
 

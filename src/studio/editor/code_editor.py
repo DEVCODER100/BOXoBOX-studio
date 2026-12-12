@@ -93,6 +93,8 @@ class CodeEditor(QPlainTextEdit):
         self.timer.setInterval(AUTO_SAVE_MS)
         self.timer.timeout.connect(self.idle)
         self.textChanged.connect(self._typed)
+        document.clearUndoRedoStacks()  # setting up the document is not an edit
+        document.setModified(False)
         self._revision = document.revision()
         self.ensurePolished()
         self._place_gutter()

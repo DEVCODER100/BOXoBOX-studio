@@ -1,20 +1,28 @@
 """The layout of the window, and what shows and hides which panel."""
 
-from PySide6.QtCore import QSize, Qt
+from pathlib import Path
+
+from PySide6.QtCore import QSettings, QSize, Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMenuBar,
     QMessageBox,
+    QPlainTextEdit,
     QSizePolicy,
     QSplitter,
     QVBoxLayout,
     QWidget,
 )
 
-from . import __version__, icons, menus, theme
+from . import __version__, files, icons, menus, theme
 from .panels.activity_bar import ActivityBar
 from .panels.editor_area import EditorArea
 from .panels.output_panel import OutputPanel
@@ -24,10 +32,16 @@ from .panels.status_bar import StatusBar
 from .panels.status_line import StatusLine
 from .widgets import button
 
+FILTERS = "RAMEN files (*.rmn);;All files (*)"
+
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, settings: QSettings | None = None):
+        """With `settings`, the folder, tabs and auto save choice are remembered."""
         super().__init__()
+        self.settings = settings
+        self.folder: Path | None = None
+        self._restoring = False
         self.setWindowTitle("BOXoBOX Studio")
         self.setWindowIcon(icons.app_icon())
         self.setMinimumSize(theme.WINDOW_MIN_WIDTH, theme.WINDOW_MIN_HEIGHT)
@@ -52,6 +66,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self._connect()
+        self._connect_files()
         self._update_activity()
 
     # Layout
@@ -133,7 +148,7 @@ class MainWindow(QMainWindow):
         if not self._sizes_set:
             self._sizes_set = True
             self.apply_default_sizes()
-            self.editor_area.setFocus()
+            (self.editor_area.current() or self.editor_area).setFocus()
 
     def apply_default_sizes(self) -> None:
         self.layout().activate()
@@ -196,6 +211,268 @@ class MainWindow(QMainWindow):
 
     def _update_activity(self) -> None:
         self.activity_bar.set_active(None if self.sidebar.isHidden() else self.sidebar.view)
+
+    # Editing
+
+    def _connect_files(self) -> None:
+        act = self.actions_by_id
+        area = self.editor_area
+        handlers = {
+            "file.new": area.new_file,
+            "file.open_file": self.choose_file,
+            "file.open_folder": self.choose_folder,
+            "file.save": self.save_current,
+            "file.save_as": self.save_current_as,
+            "edit.undo": lambda: self._edit("undo"),
+            "edit.redo": lambda: self._edit("redo"),
+            "edit.cut": lambda: self._edit("cut"),
+            "edit.copy": lambda: self._edit("copy"),
+            "edit.paste": lambda: self._edit("paste"),
+            "selection.all": lambda: self._edit("selectAll"),
+            "selection.line": self.select_line,
+            "go.line": self.choose_line,
+        }
+        for action_id, handler in handlers.items():
+            act[action_id].triggered.connect(lambda _=False, h=handler: h())
+        act["file.auto_save"].toggled.connect(self._auto_save_toggled)
+        area.opened.connect(
+            lambda editor: editor.idle.connect(lambda e=editor: self.auto_save(e))
+        )
+        area.current_changed.connect(self._current_changed)
+        area.close_requested.connect(self.close_editor)
+        close = QShortcut(QKeySequence("Ctrl+W"), self)
+        close.activated.connect(self.close_current)
+
+    def _current_changed(self) -> None:
+        editor = self.editor_area.current()
+        ramen = editor is None or editor.highlighter.document() is not None
+        self.status_bar.language.setText("RAMEN" if ramen else "Text")
+        self.save_session()
+
+    def _edit(self, method: str) -> None:
+        widget = QApplication.focusWidget()
+        if not isinstance(widget, (QPlainTextEdit, QLineEdit)):
+            widget = self.editor_area.current()
+        if widget is not None:
+            getattr(widget, method)()
+
+    def select_line(self) -> None:
+        if editor := self.editor_area.current():
+            editor.select_line()
+
+    def choose_line(self) -> None:
+        editor = self.editor_area.current()
+        if editor is None:
+            return
+        self.line_dialog = box = QInputDialog(self)
+        box.setWindowTitle("Go to line")
+        box.setLabelText(f"Line (1 to {editor.blockCount()}):")
+        box.setInputMode(QInputDialog.InputMode.IntInput)
+        box.setIntRange(1, editor.blockCount())
+        box.setIntValue(editor.textCursor().blockNumber() + 1)
+        box.intValueSelected.connect(editor.go_to_line)
+        box.finished.connect(lambda _: editor.setFocus())
+        box.open()
+
+    # Files
+
+    def _file_dialog(self, title: str, mode: QFileDialog.FileMode, chosen) -> None:
+        """A dialog that does not stop the program while it is open."""
+        self.file_dialog = box = QFileDialog(self, title, str(self._start_folder()))
+        box.setFileMode(mode)
+        if mode == QFileDialog.FileMode.Directory:
+            box.setOption(QFileDialog.Option.ShowDirsOnly)
+        else:
+            box.setNameFilter(FILTERS)
+        box.filesSelected.connect(lambda paths: [chosen(Path(p)) for p in paths])
+        box.open()
+
+    def _start_folder(self) -> Path:
+        editor = self.editor_area.current()
+        if editor and editor.path:
+            return editor.path.parent
+        return self.folder or Path.home()
+
+    def choose_file(self) -> None:
+        self._file_dialog("Open file", QFileDialog.FileMode.ExistingFiles, self.open_path)
+
+    def choose_folder(self) -> None:
+        self._file_dialog("Open folder", QFileDialog.FileMode.Directory, self.open_folder)
+
+    def open_path(self, path: Path) -> bool:
+        try:
+            self.editor_area.open_file(path)
+        except files.FileError as error:
+            self.show_error(str(error))
+            return False
+        return True
+
+    def open_folder(self, path: Path) -> None:
+        self.folder = path.absolute()
+        self.show_view("explorer")
+        self.save_session()
+
+    def save_current(self) -> None:
+        if editor := self.editor_area.current():
+            self.save_editor(editor)
+
+    def save_current_as(self) -> None:
+        if editor := self.editor_area.current():
+            self.save_as(editor)
+
+    def save_editor(self, editor) -> bool:
+        if editor.path is None:
+            return self.save_as(editor)
+        if editor.changed_on_disk() and not self.confirm_overwrite(editor.path):
+            return False
+        return self._write(editor, editor.path)
+
+    def save_as(self, editor) -> bool:
+        path = self.ask_save_path(editor)
+        if path is None:
+            return False
+        other = self.editor_area.find_path(path)
+        if other is editor:
+            other = None
+        if other is not None and other.is_modified():
+            self.show_error(f"{path.name} is open with unsaved changes. Save or close that tab first.")
+            return False
+        if not self._write(editor, path.absolute()):
+            return False
+        if other is not None:
+            self.editor_area.remove(other)  # its file now holds this text
+        return True
+
+    def _write(self, editor, path: Path, quiet: bool = False) -> bool:
+        try:
+            editor.save(path)
+        except files.FileError as error:
+            self.status_bar.set_note(str(error))
+            if not quiet:
+                self.show_error(str(error))
+            return False
+        self.editor_area.retitle(editor)
+        self.status_bar.set_note(f"Saved {path.name}")
+        self._current_changed()
+        return True
+
+    def auto_save(self, editor) -> bool:
+        """Save a file that has a name, unless something else changed it meanwhile."""
+        if not self.actions_by_id["file.auto_save"].isChecked():
+            return False
+        if editor.path is None or not editor.is_modified():
+            return False
+        if editor.changed_on_disk():
+            self.status_bar.set_note(
+                f"Not auto saved: {editor.path.name} changed on disk. Ctrl+S overwrites it."
+            )
+            return False
+        return self._write(editor, editor.path, quiet=True)
+
+    def _auto_save_toggled(self, on: bool) -> None:
+        if on:
+            for editor in self.editor_area.editors():
+                self.auto_save(editor)
+        self.save_session()
+
+    # Closing
+
+    def may_close(self, editor) -> bool:
+        """True when closing this tab cannot lose work the user wants."""
+        if not editor.is_modified() or self.auto_save(editor):
+            return True
+        answer = self.ask_unsaved(self.editor_area.name_of(editor))
+        if answer == "save":
+            return self.save_editor(editor)
+        return answer == "discard"
+
+    def close_editor(self, editor) -> None:
+        if self.may_close(editor):
+            self.editor_area.remove(editor)
+
+    def close_current(self) -> None:
+        if editor := self.editor_area.current():
+            self.close_editor(editor)
+
+    def closeEvent(self, event):
+        if not all(self.may_close(editor) for editor in self.editor_area.editors()):
+            event.ignore()
+            return
+        self.save_session()
+        event.accept()
+
+    # Questions to the user (the tests answer these themselves)
+
+    def ask_unsaved(self, name: str) -> str:
+        buttons = QMessageBox.StandardButton
+        answer = QMessageBox.question(
+            self, "Unsaved changes", f"Save the changes to {name}?",
+            buttons.Save | buttons.Discard | buttons.Cancel, buttons.Save,
+        )
+        return {buttons.Save: "save", buttons.Discard: "discard"}.get(answer, "cancel")
+
+    def confirm_overwrite(self, path: Path) -> bool:
+        buttons = QMessageBox.StandardButton
+        answer = QMessageBox.question(
+            self, "File changed on disk",
+            f"{path.name} was changed or removed outside the editor. Overwrite it?",
+            buttons.Yes | buttons.Cancel, buttons.Cancel,
+        )
+        return answer == buttons.Yes
+
+    def ask_save_path(self, editor) -> Path | None:
+        box = QFileDialog(self, "Save as", str(self._start_folder()), FILTERS)
+        box.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        box.setDefaultSuffix("rmn")
+        if editor.path:
+            box.selectFile(editor.path.name)
+        if box.exec() and box.selectedFiles():
+            return Path(box.selectedFiles()[0])
+        return None
+
+    def show_error(self, text: str) -> None:
+        self.error_box = box = QMessageBox(
+            QMessageBox.Icon.Warning, "BOXoBOX Studio", text, parent=self
+        )
+        box.open()
+
+    # Remembered between starts
+
+    def save_session(self) -> None:
+        if self.settings is None or self._restoring:
+            return
+        current = self.editor_area.current()
+        values = {
+            "folder": str(self.folder or ""),
+            "tabs": [str(e.path) for e in self.editor_area.editors() if e.path],
+            "current": str(current.path) if current and current.path else "",
+            "autoSave": self.actions_by_id["file.auto_save"].isChecked(),
+        }
+        for key, value in values.items():
+            self.settings.setValue(key, value)
+
+    def restore_session(self) -> None:
+        if self.settings is None:
+            return
+        get = self.settings.value
+        folder, current = get("folder", "", str), get("current", "", str)
+        tabs = get("tabs", [], list)
+        auto_save = get("autoSave", True, bool)
+        self._restoring = True
+        self.actions_by_id["file.auto_save"].setChecked(auto_save)
+        if folder and Path(folder).is_dir():
+            self.open_folder(Path(folder))
+        missing = []
+        for tab in tabs:
+            try:
+                self.editor_area.open_file(Path(tab))
+            except files.FileError:
+                missing.append(Path(tab).name)
+        if current and (editor := self.editor_area.find_path(Path(current))):
+            self.editor_area.show_editor(editor)
+        self._restoring = False
+        if missing:
+            self.status_bar.set_note(f"Could not reopen {', '.join(missing)}")
 
     def not_built_yet(self, action_id: str) -> None:
         item = menus.item(action_id)
