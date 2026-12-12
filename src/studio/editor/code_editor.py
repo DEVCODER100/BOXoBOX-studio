@@ -140,6 +140,7 @@ class CodeEditor(QPlainTextEdit):
         self.disk: bytes | None = None  # the file as we last read or wrote it
         self.checked = None  # the last answer of `ramen check`, see problems.py
         self.marks: list = []  # (cursor over the underlined text, problem)
+        self.marked: list | None = []  # the problems last given to set_problems
         self.highlighter = RamenHighlighter(document)
         if path is not None:
             self.load(path)
@@ -268,6 +269,7 @@ class CodeEditor(QPlainTextEdit):
         style = QTextCharFormat()
         style.setUnderlineStyle(QTextCharFormat.UnderlineStyle.WaveUnderline)
         style.setUnderlineColor(QColor(theme.RED))
+        self.marked = list(problems)
         self.marks, selections = [], []
         for problem in problems:
             if problem.line is None or problem.line > self.blockCount():

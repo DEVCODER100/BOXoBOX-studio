@@ -125,6 +125,20 @@ def test_fixing_and_saving_clears_the_errors(open_example, qtbot):
     assert window.right_panel.problem_list.count.text() == "0"
 
 
+def test_underlines_move_with_the_text_until_the_next_check(open_example, qtbot):
+    window, editor = open_example("type_errors.rmn")
+    checked(window, qtbot)
+    window.actions_by_id["file.auto_save"].setChecked(False)
+    QTextCursor(editor.document()).insertText("# one more line\n")
+    window.problems.refresh()
+    assert underlined(editor) == ["return", "name", "missing"]
+    window.save_current()
+    assert underlined(editor) == ["return", "name", "missing"]  # before the answer too
+    checked(window, qtbot)
+    assert [where for where, _ in rows(window)][0] == "line 3, column 5"
+    assert underlined(editor) == ["return", "name", "missing"]
+
+
 def test_an_answer_about_old_text_is_ignored(open_example, qtbot):
     window, editor = open_example("type_errors.rmn")
     window.actions_by_id["file.auto_save"].setChecked(False)

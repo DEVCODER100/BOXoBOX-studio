@@ -118,6 +118,7 @@ A compiled program prints exactly the same. A build that cannot compile says, fo
 10. At the end of input, `input()` is a runtime error. The input box needs a way to send "end of input".
 11. `ramen fmt` leaves a file with syntax errors unchanged and still says `0 problem(s)`, exit 0. Run `check` first.
 12. `ramen test` looks for `test_*.rmn` in the given folder (default: the current folder), so set the folder.
+13. `check` does not report errors inside imported files (seen in Part 4); `run` does.
 
 ## Different from the first description
 

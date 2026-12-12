@@ -88,6 +88,7 @@ class ProblemControl(QObject):
         if editor.path != path or editor.text() != text or editor.changed_on_disk():
             return  # the answer is about other text
         editor.checked = Checked(path, text, problems or [], failure)
+        editor.marked = None  # place the underlines again
         if failure:
             self.window.status_bar.set_note(failure)
         self.refresh()
@@ -154,7 +155,8 @@ class ProblemControl(QObject):
             if same_file(problem.file, editor.path):
                 if not any(self._same(problem, other) for other in marks):
                     marks.append(problem)
-        editor.set_problems(marks)
+        if marks != editor.marked:  # or underlines that moved with the text would jump back
+            editor.set_problems(marks)
 
     def go_to(self, problem: Problem) -> None:
         window = self.window
