@@ -9,7 +9,7 @@ The app uses the tools **only** as subprocesses. In the samples, `/…/` stands 
 |---|---|---|
 | ramen | `~/Projects/ramen-lang/.venv/bin/ramen` | works |
 | boxobox | `~/Projects/ramen-lang/.venv/bin/boxobox` | works |
-| boxobox | `~/Projects/BOXoBOX/.venv/bin/boxobox` | **does not exist** (the package is installed there, the script is not; `python -m boxobox` works) |
+| boxobox | `~/Projects/BOXoBOX/.venv/bin/boxobox` | works (the app's default); installed after Part 0, see `DECISIONS.md` |
 
 Both `.venv` folders use the same `ramen-lang` 0.8.0, installed from the same checkout.
 
@@ -22,7 +22,7 @@ Both `.venv` folders use the same `ramen-lang` 0.8.0, installed from the same ch
 | `ramen check --native file.rmn` | a **list** (an object if the file has errors) | 0 even if nothing is compilable; 1 if errors |
 | `ramen types file.rmn` | one object | 0 / 1 |
 | `ramen ir file.rmn [--verify]` | one object on success; **no JSON on errors** (text on stderr) | 0 / 1 / 2 internal |
-| `ramen build` / `boxobox build file.rmn [-o out] [--emit-c] [--run] [--target linux\|windows] [--memory-limit MB]` | none (`--json` is ignored) | 0 / 1; with `--run` the program's code; `boxobox` usage error 2 |
+| `ramen build` / `boxobox build file.rmn [-o out] [--emit-c] [--run] [--target linux\|windows] [--memory-limit MB]` | none (`--json` is ignored) | 0 / 1; with `--run` the program's code; a bad flag or value prints `UsageError` and exits 1; `boxobox` with no known command exits 2 |
 | `ramen fmt [--check] files/folders` | none | 0 / 1 |
 | `ramen test [folder]` | none | 0 / 1 |
 | `ramen` or `ramen repl` | none | interactive prompt |
@@ -107,7 +107,7 @@ A compiled program prints exactly the same. A build that cannot compile says, fo
 2. **`ramen run` output is held back when piped.** Set `PYTHONUNBUFFERED=1` to see it live.
 3. **A compiled program holds its output when piped** (64 KB buffer; line by line only in a real terminal).
    Stopping it loses the unshown output. This cannot be fixed with a flag. A possible way is to run the built
-   program in a pseudo-terminal (Linux `pty`; Windows needs another way). Decide in Part 5.
+   program in a pseudo-terminal (Linux `pty`; Windows needs another way). Decided in Part 5: not for now.
 4. **Killing `boxobox build --run` leaves the compiled program running.** Kill the whole process group, or
    build first and then start the program directly.
 5. **`boxobox build` needs the output folder to exist**, or it crashes with a Python traceback. Create `build/` first.
@@ -149,5 +149,5 @@ A compiled program prints exactly the same. A build that cannot compile says, fo
 
 ## System
 
-- PySide6 is not installed yet (it will go into the app's own `.venv`).
+- PySide6-Essentials is installed in the app's own `.venv` (6.12.1 at the audit).
 - `libxcb-cursor0` (Qt 6 needs it on Mint) is installed: 0.1.4-1build1.
