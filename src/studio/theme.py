@@ -6,6 +6,7 @@ from PySide6.QtGui import QFont, QFontDatabase
 
 ASSETS = Path(__file__).parent / "assets"
 LOGO = ASSETS / "logos" / "boxobox-icon.svg"
+RAMEN_LOGO = ASSETS / "logos" / "ramen-icon.svg"
 
 # Colors
 BACKGROUND = "#17151C"
@@ -170,6 +171,12 @@ QLineEdit {{
 QLineEdit:focus {{ border-color: {MUTED}; }}
 #findBar QPushButton {{ padding: 3px 10px; }}
 #findBar QPushButton:checked {{ background: {RAISED}; color: {TEXT}; border-color: {MUTED}; }}
+
+QTreeView#explorer {{ background: transparent; border: 0; outline: 0; show-decoration-selected: 0; }}
+QTreeView#explorer::item {{ padding: 5px 4px; border-radius: {RADIUS}px; color: {TEXT}; }}
+QTreeView#explorer::item:hover {{ background: {RAISED}; }}
+QTreeView#explorer::item:selected {{ background: {RAISED}; }}
+QTreeView#explorer::branch {{ background: transparent; }}
 
 QScrollArea, #rightColumn {{ background: transparent; border: 0; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}

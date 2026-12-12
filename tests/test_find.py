@@ -2,13 +2,12 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 
-from test_files import make_window  # noqa: F401  (a fixture)
 
 TEXT = "Total = total + 1\n🍜 total\nsubtotal"
 
 
 @pytest.fixture
-def window(make_window):  # noqa: F811
+def window(make_window):
     result = make_window()
     result.actions_by_id["file.new"].trigger()
     result.editor_area.current().setPlainText(TEXT)
@@ -79,7 +78,7 @@ def test_the_selection_fills_the_search_and_escape_closes(window, qtbot):
     assert not bar.isVisible() and editor.hasFocus()
 
 
-def test_find_needs_an_open_file(make_window):  # noqa: F811
+def test_find_needs_an_open_file(make_window):
     window = make_window()
     window.actions_by_id["edit.find"].trigger()
     assert not window.editor_area.find_bar.isVisible()

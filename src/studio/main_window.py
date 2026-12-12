@@ -242,6 +242,7 @@ class MainWindow(QMainWindow):
         )
         area.current_changed.connect(self._current_changed)
         area.close_requested.connect(self.close_editor)
+        self.sidebar.explorer.file_activated.connect(self.open_path)
         close = QShortcut(QKeySequence("Ctrl+W"), self)
         close.activated.connect(self.close_current)
 
@@ -249,6 +250,7 @@ class MainWindow(QMainWindow):
         editor = self.editor_area.current()
         ramen = editor is None or editor.highlighter.document() is not None
         self.status_bar.language.setText("RAMEN" if ramen else "Text")
+        self.sidebar.explorer.set_current(editor.path if editor else None)
         self.save_session()
 
     def _edit(self, method: str) -> None:
@@ -311,7 +313,9 @@ class MainWindow(QMainWindow):
 
     def open_folder(self, path: Path) -> None:
         self.folder = path.absolute()
+        self.sidebar.set_folder(self.folder)
         self.show_view("explorer")
+        self._current_changed()
         self.save_session()
 
     def save_current(self) -> None:

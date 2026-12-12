@@ -1,6 +1,9 @@
 from PySide6.QtWidgets import QFrame, QVBoxLayout
 
+from pathlib import Path
+
 from .. import theme
+from ..explorer import Explorer
 from ..widgets import label
 
 # view id: (title, text while there is nothing to show)
@@ -24,6 +27,8 @@ class Sidebar(QFrame):
         self.message.setWordWrap(True)
         layout.addWidget(self.title)
         layout.addWidget(self.message)
+        self.explorer = Explorer()
+        layout.addWidget(self.explorer, 1)
         layout.addStretch()
         self.view = ""
         self.show_view("explorer")
@@ -33,3 +38,10 @@ class Sidebar(QFrame):
         title, message = VIEWS[view]
         self.title.setText(title)
         self.message.setText(message)
+        tree = view == "explorer" and self.explorer.folder is not None
+        self.explorer.setVisible(tree)
+        self.message.setVisible(not tree)
+
+    def set_folder(self, folder: Path) -> None:
+        self.explorer.set_folder(folder)
+        self.show_view(self.view)

@@ -4,29 +4,7 @@ import pytest
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QKeySequence
 
-from studio import theme
-from studio.main_window import MainWindow
-
 TEXT = "let x = 1\n# héllo ñ 日本語 🍜\n"
-
-
-@pytest.fixture
-def make_window(qtbot):
-    def make(settings=None):
-        result = MainWindow(settings)
-        result.asked, result.answer, result.errors = [], "discard", []
-        result.ask_unsaved = lambda name: result.asked.append(name) or result.answer
-        result.confirm_overwrite = lambda path: False
-        result.ask_save_path = lambda editor: None
-        result.show_error = result.errors.append
-        qtbot.addWidget(result, before_close_func=lambda w: setattr(w, "answer", "discard"))
-        result.resize(theme.WINDOW_WIDTH, theme.WINDOW_HEIGHT)
-        result.show()
-        result.activateWindow()
-        qtbot.waitUntil(result.isActiveWindow)  # or shortcuts are not delivered
-        return result
-
-    return make
 
 
 @pytest.fixture

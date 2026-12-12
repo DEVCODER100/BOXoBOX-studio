@@ -20,6 +20,7 @@ _SHAPES = {
     "play": (10, None, '<path d="M1 0l9 5-9 5z"/>'),
     "stop": (10, None, '<rect x="1" y="1" width="8" height="8" rx="1"/>'),
     "chevron_up": (12, 1.4, '<path d="M2.5 7.5L6 4l3.5 3.5"/>'),
+    "chevron_right": (12, 1.4, '<path d="M4.5 2.5L8 6l-3.5 3.5"/>'),
     "chevron_down": (12, 1.4, '<path d="M2.5 4.5L6 8l3.5-3.5"/>'),
 }
 
@@ -43,6 +44,11 @@ def icon(name: str, color: str, size: int, disabled: str = theme.DISABLED) -> QI
 
 def logo_pixmap(size: int, scale: float = 2.0) -> QPixmap:
     return _render(QSvgRenderer(str(theme.LOGO)), size, scale)
+
+
+def ramen_icon(size: int) -> QIcon:
+    """The noodle bowl, for .rmn files."""
+    return QIcon(_render(QSvgRenderer(str(theme.RAMEN_LOGO)), size, 2.0))
 
 
 def app_icon() -> QIcon:
