@@ -131,7 +131,9 @@ class CodeEditor(QPlainTextEdit):
         layout = CodeLayout(document)
         document.setDocumentLayout(layout)
         document.setDocumentMargin(0)
+        self.code_layout = layout
         self.line_height = layout.line_height
+        self.text_size = theme.TEXT_SIZE
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
 
         self.path = None
@@ -204,10 +206,24 @@ class CodeEditor(QPlainTextEdit):
 
     # Lines
 
+    def set_text_size(self, size: int, line_gap: int) -> None:
+        """The two editor settings. A line gap of 20 means lines twice the text size."""
+        height = round(size * line_gap / 10)
+        if (size, height) == (self.text_size, self.line_height):
+            return
+        self.text_size, self.line_height = size, height
+        self.code_layout.line_height = height
+        self.setStyleSheet(f"QPlainTextEdit#codeEditor {{ font-size: {size}px; }}")
+        self.ensurePolished()
+        self.document().markContentsDirty(0, self.document().characterCount())
+        self._place_gutter()
+        self._repaint_lines()
+
     def gutter_width(self) -> int:
         digits = len(str(self.blockCount()))
         extra = max(0, digits - 3) * self.fontMetrics().horizontalAdvance("9")
-        return NUMBER_LEFT + NUMBER_COLUMN + extra
+        column = round(NUMBER_COLUMN * self.text_size / theme.TEXT_SIZE)
+        return NUMBER_LEFT + column + extra
 
     def _place_gutter(self) -> None:
         width = self.gutter_width()

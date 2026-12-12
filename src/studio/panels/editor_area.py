@@ -23,6 +23,7 @@ class EditorArea(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._editors: list[CodeEditor] = []
         self._untitled = 0
+        self.text_size, self.line_gap = theme.TEXT_SIZE, theme.LINE_GAP
         layout = QVBoxLayout(self)
         layout.setContentsMargins(1, 1, 1, 1)
         layout.setSpacing(0)
@@ -86,7 +87,13 @@ class EditorArea(QFrame):
         self.show_editor(editor)
         return editor
 
+    def set_text_size(self, size: int, line_gap: int) -> None:
+        self.text_size, self.line_gap = size, line_gap
+        for editor in self._editors:
+            editor.set_text_size(size, line_gap)
+
     def _add(self, editor: CodeEditor) -> CodeEditor:
+        editor.set_text_size(self.text_size, self.line_gap)
         self._editors.append(editor)
         self.stack.addWidget(editor)
         index = self.tabs.addTab("")

@@ -19,6 +19,8 @@ SECTIONS = (
 class Section(QFrame):
     """A titled box that opens and closes."""
 
+    toggled = Signal(bool)
+
     def __init__(self, title: str, open_: bool):
         super().__init__()
         self.setProperty("panel", True)
@@ -55,6 +57,7 @@ class Section(QFrame):
         self.body.setVisible(open_)
         shape = "chevron_up" if open_ else "chevron_down"
         self.arrow.setPixmap(icons.pixmap(shape, theme.MUTED, 12))
+        self.toggled.emit(open_)
 
     def add_row(self, name: str, value: str = "") -> None:
         row = QHBoxLayout()
@@ -156,6 +159,8 @@ class ProblemList(QWidget):
 class Stepper(QWidget):
     """A label with minus and plus buttons around a number."""
 
+    changed = Signal(int)
+
     def __init__(self, name: str, value: int, low: int, high: int):
         super().__init__()
         self.value, self.low, self.high = value, low, high
@@ -177,8 +182,11 @@ class Stepper(QWidget):
         row.addWidget(self.plus)
 
     def set_value(self, value: int) -> None:
-        self.value = max(self.low, min(self.high, value))
-        self.number.setText(str(self.value))
+        value = max(self.low, min(self.high, value))
+        if value != self.value:
+            self.value = value
+            self.number.setText(str(value))
+            self.changed.emit(value)
 
 
 class RightPanel(QScrollArea):
@@ -226,6 +234,17 @@ class RightPanel(QScrollArea):
         self.line_gap = Stepper("Line gap", theme.LINE_GAP, theme.LINE_GAP_MIN, theme.LINE_GAP_MAX)
         self.sections["settings"].rows.addWidget(self.text_size)
         self.sections["settings"].rows.addWidget(self.line_gap)
+
+    def use_settings(self, settings) -> None:
+        """Restore what is open and the editor settings, and remember changes."""
+        steppers = {"editor/textSize": self.text_size, "editor/lineGap": self.line_gap}
+        for key, stepper in steppers.items():
+            stepper.set_value(settings.value(key, stepper.value, int))
+            stepper.changed.connect(lambda value, k=key: settings.setValue(k, value))
+        for name, section in self.sections.items():
+            key = f"deck/{name}Open"
+            section.set_open(settings.value(key, section.is_open(), bool))
+            section.toggled.connect(lambda open_, k=key: settings.setValue(k, open_))
 
     def set_all(self, open_: bool) -> None:
         for section in self.sections.values():

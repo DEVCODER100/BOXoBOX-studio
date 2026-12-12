@@ -77,6 +77,7 @@ class MainWindow(QMainWindow):
         self.build = BuildControl(self)  # before the files: it follows the tabs
         self._connect()
         self._connect_files()
+        self._connect_settings()
         self.problems = ProblemControl(self)  # after the files: it follows the tabs
         self._update_activity()
 
@@ -245,6 +246,18 @@ class MainWindow(QMainWindow):
         self.memory_limit = megabytes
         if self.settings:
             self.settings.setValue("build/memoryLimit", megabytes)
+
+    def _connect_settings(self) -> None:
+        deck = self.right_panel
+        if self.settings:
+            deck.use_settings(self.settings)
+
+        def apply(_value: int = 0) -> None:
+            self.editor_area.set_text_size(deck.text_size.value, deck.line_gap.value)
+
+        deck.text_size.changed.connect(apply)
+        deck.line_gap.changed.connect(apply)
+        apply()
 
     # Editing
 
