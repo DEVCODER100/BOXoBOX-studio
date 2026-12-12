@@ -4,6 +4,7 @@ This table is written out again here on purpose: the test must not take it from 
 """
 
 import pytest
+from PySide6.QtCore import SIGNAL
 from PySide6.QtGui import QKeySequence
 
 # (menu, [(text, shortcut as shown, greyed out)])
@@ -80,11 +81,16 @@ def test_auto_save_shows_on_and_off(window):
     assert window.status_bar.auto_save.text() == "Auto save on"
 
 
-def test_unbuilt_items_say_when_they_come(window):
-    window.actions_by_id["edit.format"].trigger()  # "Build" is built since Part 5
-    assert window.status_bar.note.text() == "Format file comes in Part 7"
-    window.actions_by_id["run.tests"].trigger()  # "Run file" is built since Part 3
-    assert window.status_bar.note.text() == "Run tests comes in Part 7"
+def test_every_item_that_is_not_greyed_out_does_something(window):
+    """Part 7 built the last items that said "comes in Part 7"."""
+    for _, actions in menus_of(window):
+        for action in actions:
+            if action.isEnabled() and action.text() != "Auto save":
+                assert action.receivers(SIGNAL("triggered(bool)")) > 0, action.text()
+    window.actions_by_id["edit.format"].trigger()
+    assert window.status_bar.note.text() == "Open a file first"
+    window.actions_by_id["run.tests"].trigger()
+    assert window.status_bar.note.text() == "Open a folder or a file to run tests"
 
 
 def test_about(window):

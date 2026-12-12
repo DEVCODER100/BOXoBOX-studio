@@ -26,6 +26,8 @@ from PySide6.QtWidgets import (
 from . import __version__, files, icons, menus, theme
 from .about import AboutBox
 from .building import BuildControl
+from .extras import ExtraControl
+from .formatting import Formatter
 from .insight import InsightControl
 from .panels.activity_bar import ActivityBar
 from .panels.editor_area import EditorArea
@@ -77,6 +79,8 @@ class MainWindow(QMainWindow):
         self.memory_limit = settings.value("build/memoryLimit", 0, int) if settings else 0  # MB
         self.run_control = RunControl(self)
         self.views = ViewControl(self)
+        self.extras = ExtraControl(self)
+        self.formatter = Formatter(self)
         self.build = BuildControl(self)  # before the files: it follows the tabs
         self._connect()
         self._connect_files()
@@ -184,6 +188,9 @@ class MainWindow(QMainWindow):
             "view.search": self.show_search,
             "view.ir": self.views.ir_view,
             "view.c": self.views.c_view,
+            "edit.format": self.formatter.format_file,
+            "run.tests": self.extras.run_tests,
+            "terminal.prompt": self.extras.prompt,
             "view.sidebar": lambda: self.toggle(self.sidebar),
             "view.terminal": lambda: self.toggle(self.output_panel),
             "view.deck": lambda: self.toggle(self.right_panel),
@@ -199,13 +206,6 @@ class MainWindow(QMainWindow):
         }
         for action_id, handler in handlers.items():
             act[action_id].triggered.connect(lambda _=False, h=handler: h())
-
-        for _, items in menus.MENUS:
-            for item in items:
-                if item.part is not None:
-                    act[item.id].triggered.connect(
-                        lambda _=False, i=item: self.not_built_yet(i.id)
-                    )
         act["file.auto_save"].toggled.connect(self.status_bar.set_auto_save)
 
         self.files_button.clicked.connect(act["view.sidebar"].trigger)
@@ -531,6 +531,7 @@ class MainWindow(QMainWindow):
         self.run_control.runner.shutdown()
         self.problems.checker.shutdown()
         self.insight.inspector.shutdown()
+        self.formatter.shutdown()
         event.accept()
 
     # Questions to the user (the tests answer these themselves)
@@ -605,10 +606,6 @@ class MainWindow(QMainWindow):
         self._restoring = False
         if missing:
             self.status_bar.set_note(f"Could not reopen {', '.join(missing)}")
-
-    def not_built_yet(self, action_id: str) -> None:
-        item = menus.item(action_id)
-        self.status_bar.set_note(f"{item.text.rstrip('…')} comes in Part {item.part}")
 
     def about_text(self) -> str:
         return f"BOXoBOX Studio {__version__}\nA code editor for RAMEN and BOXoBOX."

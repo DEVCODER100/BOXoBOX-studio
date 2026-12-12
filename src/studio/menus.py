@@ -22,7 +22,6 @@ class Item:
     text: str
     shortcut: str = ""  # exactly as the menu shows it
     keys: tuple[str, ...] = ()  # QKeySequence texts, when they differ from `shortcut`
-    part: int | None = None  # the part of the plan that builds it
     later: bool = False
 
     def sequences(self) -> list[QKeySequence]:
@@ -49,7 +48,7 @@ MENUS: tuple[tuple[str, tuple[Item, ...]], ...] = (
         Item("edit.paste", "Paste", "Ctrl+V"),
         Item("edit.find", "Find", "Ctrl+F"),
         Item("edit.replace", "Replace", "Ctrl+H"),
-        Item("edit.format", "Format file", part=7),
+        Item("edit.format", "Format file"),
     )),
     ("Selection", (
         Item("selection.all", "Select all", "Ctrl+A"),
@@ -77,7 +76,7 @@ MENUS: tuple[tuple[str, tuple[Item, ...]], ...] = (
         Item("run.build", "Build", "Ctrl+Shift+B"),
         Item("run.build_run", "Build and run"),
         Item("run.check", "Check for errors"),
-        Item("run.tests", "Run tests", part=7),
+        Item("run.tests", "Run tests"),
         Item("run.memory", "Memory limit…"),
     )),
     ("Terminal", (
@@ -85,7 +84,7 @@ MENUS: tuple[tuple[str, tuple[Item, ...]], ...] = (
         Item("terminal.new", "New terminal", "Ctrl+Shift+`", ("Ctrl+Shift+`", "Ctrl+~", "Ctrl+Shift+~")),
         Item("terminal.run_current", "Run current file"),
         Item("terminal.clear", "Clear"),
-        Item("terminal.prompt", "RAMEN prompt", part=7),
+        Item("terminal.prompt", "RAMEN prompt"),
     )),
     ("⋯", (
         Item("more.shortcuts", "Keyboard shortcuts", later=True),
@@ -154,7 +153,3 @@ def build_menus(bar: QMenuBar) -> dict[str, QAction]:
     )
     auto_save.setChecked(True)
     return actions
-
-
-def item(action_id: str) -> Item:
-    return next(i for _, items in MENUS for i in items if i.id == action_id)
