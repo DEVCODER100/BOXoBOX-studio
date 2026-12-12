@@ -66,7 +66,6 @@ class SearchPanel(QWidget):
         self._files = None
         self.matches = 0
         self.files = 0
-        self._show_folder_state()
 
     def busy(self) -> bool:
         return self.wait.isActive() or self.step.isActive()
@@ -74,9 +73,6 @@ class SearchPanel(QWidget):
     def set_folder(self, folder: Path) -> None:
         self.folder = folder
         self.start()
-
-    def _show_folder_state(self) -> None:
-        self.summary.setText("" if self.folder else "Open a folder to search it")
 
     def _changed(self) -> None:
         self._stop()
@@ -93,7 +89,7 @@ class SearchPanel(QWidget):
         self.matches = self.files = 0
         query = self.input.text()
         if not query or not self.folder:
-            self._show_folder_state()
+            self.summary.setText("")
             return
         pattern = search.pattern_for(query, self.match_case.isChecked())
         self._files = search.walk(self.folder, pattern, self.unsaved())

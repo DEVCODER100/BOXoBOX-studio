@@ -90,5 +90,5 @@ def test_without_a_folder(window):
     panel = window.sidebar.search
     panel.input.setText("x")
     panel.start()
-    assert panel.summary.text() == "Open a folder to search it"
+    assert window.sidebar.message.text() == "Open a folder to search it"
     assert panel.tree.topLevelItemCount() == 0

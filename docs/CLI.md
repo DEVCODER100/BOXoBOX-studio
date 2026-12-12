@@ -125,6 +125,10 @@ A compiled program prints exactly the same. A build that cannot compile says, fo
     the same both ways when its only top-level statement is `main()`.
 15. `boxobox build` succeeds when `main` compiles, even if functions that `main` does not use cannot.
 
+16. `ramen test <folder>` also runs the `test_*.rmn` files of subfolders. It runs each file's top-level code
+    (a `fn test_…` that is not called does nothing) and ends with `N passed, M failed`; exit 1 if any failed.
+17. `ramen repl` is left with `exit` (not `exit()`). It works with piped input.
+
 ## Different from the first description
 
 - `--help` does not exist per command.

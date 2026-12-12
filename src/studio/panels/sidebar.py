@@ -40,11 +40,14 @@ class Sidebar(QFrame):
         self.view = view
         title, message = VIEWS[view]
         self.title.setText(title)
+        if view == "search":  # which folder is searched
+            folder = self.explorer.folder
+            message = f"In all files of {folder.name}" if folder else "Open a folder to search it"
         self.message.setText(message)
         tree = view == "explorer" and self.explorer.folder is not None
         self.explorer.setVisible(tree)
         self.search.setVisible(view == "search")
-        self.message.setVisible(not tree and bool(message))
+        self.message.setVisible(not tree)
 
     def set_folder(self, folder: Path) -> None:
         self.explorer.set_folder(folder)
