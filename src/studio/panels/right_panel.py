@@ -115,6 +115,7 @@ class ProblemRow(QFrame):
         for part in (self.where, self.message):
             part.setTextFormat(Qt.TextFormat.PlainText)  # messages hold < and >
             part.setWordWrap(True)
+            part.setMinimumWidth(1)  # a very long word never widens the panel
             part.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(part)
 
@@ -214,6 +215,8 @@ def plain(text: str, tone: str = "", size: str = "") -> QLabel:
     """A label for names from the user's file: never read as rich text."""
     result = label(text, tone=tone, size=size)
     result.setTextFormat(Qt.TextFormat.PlainText)
+    result.setMinimumWidth(1)  # a very long name is cut, and never widens the panel
+    result.setToolTip(text)
     return result
 
 
@@ -227,6 +230,7 @@ class VariableRow(QWidget):
         # list[...] and dict[...] hold other things: blue. Simple types: purple.
         self.type.setStyleSheet(f"color: {theme.BLUE if '[' in type_ else theme.PURPLE};")
         self.type.setWordWrap(True)
+        self.type.setMinimumWidth(90)
         self.type.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
         row.addWidget(self.name, 0, Qt.AlignmentFlag.AlignTop)
         row.addWidget(self.type, 1)

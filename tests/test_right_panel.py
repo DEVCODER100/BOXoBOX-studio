@@ -217,3 +217,24 @@ def test_compiler_boxes_show_what_really_passed(open_example, qtbot):
     editor.insertPlainText(" ")  # other text: nothing has passed for it
     assert "passed" not in values["Build"].text() and values["time"].text() == "–"
     window.run_control.runner.shutdown()
+
+
+def test_long_names_stay_inside_the_panel(open_example, qtbot, tmp_path):
+    window, editor = open_example("shapes.rmn")
+    answered(window, qtbot)
+    for row in window.right_panel.variables.rows:
+        if hasattr(row, "type"):  # ordinary names are shown in full
+            assert row.name.width() >= row.name.sizeHint().width()
+    long = "a_really_long_name_that_cannot_fit_in_the_right_panel_at_all"
+    editor.setPlainText(
+        f"fn {long}({long}_too: dict[str, list[int]]) -> None:\n    let n = 1\n"
+    )
+    window.save_current()
+    answered(window, qtbot)
+    deck = window.right_panel
+    deck.sections["outline"].set_open(True)
+    qtbot.wait(50)
+    assert deck.widget().width() <= deck.viewport().width()
+    row = deck.variables.rows[-2]  # the parameter; the last row is n
+    assert row.name.toolTip() == f"{long}_too" and row.type.width() >= 80
+    assert deck.outline.rows[0].place.geometry().right() < deck.outline.rows[0].width()
