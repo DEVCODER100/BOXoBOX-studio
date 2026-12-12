@@ -2,9 +2,12 @@
 
 import argparse
 import os
+import signal
+import socket
 import sys
+from collections.abc import Callable
 
-from PySide6.QtCore import QLoggingCategory, QSettings
+from PySide6.QtCore import QLoggingCategory, QSettings, QSocketNotifier
 from PySide6.QtWidgets import QApplication
 
 from . import icons, theme
@@ -28,6 +31,42 @@ def setup_app(app: QApplication) -> None:
     app.setFont(theme.font())
     app.setStyleSheet(theme.stylesheet())
     app.setWindowIcon(icons.app_icon())
+
+
+def close_on_signals(window: MainWindow) -> Callable[[], None]:
+    """`kill`, Ctrl+C and a closed terminal close the window, instead of ending the app at once.
+
+    So it asks about unsaved work and stops the running program. Returns what undoes this:
+    keep it until then, it also holds the socket that carries the signals.
+    """
+    # SIGHUP does not exist on Windows. An ignored signal (nohup) stays ignored.
+    names = ("SIGTERM", "SIGINT", "SIGHUP")
+    wanted = [getattr(signal, name) for name in names if hasattr(signal, name)]
+    wanted = [number for number in wanted if signal.getsignal(number) != signal.SIG_IGN]
+    # Qt's loop does not run Python code by itself: the signal also writes to a socket
+    # that Qt watches.
+    read, write = socket.socketpair()
+    read.setblocking(False)
+    write.setblocking(False)
+    before = {number: signal.signal(number, lambda *_: None) for number in wanted}
+    old_fd = signal.set_wakeup_fd(write.fileno())
+
+    def close() -> None:
+        if set(read.recv(64)) & set(wanted):
+            window.close()
+
+    notifier = QSocketNotifier(read.fileno(), QSocketNotifier.Type.Read, window)
+    notifier.activated.connect(lambda *_: close())
+
+    def undo() -> None:
+        notifier.setEnabled(False)
+        signal.set_wakeup_fd(old_fd)
+        for number, handler in before.items():
+            signal.signal(number, handler)
+        read.close()
+        write.close()
+
+    return undo
 
 
 def save_screenshot(app: QApplication, window: MainWindow, path: str) -> bool:
@@ -68,7 +107,11 @@ def main(argv: list[str] | None = None) -> int:
     window.show()
     window.restore_session()
     window.check_tools()
-    return app.exec()
+    undo = close_on_signals(window)
+    try:
+        return app.exec()
+    finally:
+        undo()
 
 
 if __name__ == "__main__":
