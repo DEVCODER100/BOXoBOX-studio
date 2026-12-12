@@ -57,6 +57,12 @@ class Result:
     crashed: bool = False
     report: dict | None = None
     start_error: str = ""
+    out: str = ""  # stdout and stderr, when they were held back
+    err: str = ""
+
+
+# Held stderr keeps only its end.
+ERR_MAX = 500_000
 
 
 class Runner(QObject):
@@ -71,8 +77,11 @@ class Runner(QObject):
         return self.process is not None
 
     def start(self, program: Path, args: list[str], cwd: Path | None = None,
-              report: bool = True) -> None:
-        """With `report`, the last stdout line is read as JSON and not shown."""
+              report: bool = True, hold_out: bool = False, hold_err: bool = False) -> None:
+        """With `report`, the last stdout line is read as JSON and not shown.
+
+        Held output is not sent out as it arrives: it comes with the Result.
+        """
         assert self.process is None, "one run at a time"
         process = self.process = QProcess(self)
         environment = QProcessEnvironment.systemEnvironment()
@@ -85,6 +94,8 @@ class Runner(QObject):
             # Its own process group, so Stop also ends what it started.
             process.setUnixProcessParameters(QProcess.UnixProcessFlag.CreateNewSession)
         self._splitter = ReportSplitter() if report else None
+        self._held_out: list[str] | None = [] if hold_out else None
+        self._held_err: str | None = "" if hold_err else None
         decoder = codecs.getincrementaldecoder("utf-8")
         self._out, self._err = decoder(errors="replace"), decoder(errors="replace")
         self._stopped = False
@@ -128,11 +139,16 @@ class Runner(QObject):
         text = self._out.decode(self.process.readAllStandardOutput().data())
         if self._splitter:
             text = self._splitter.feed(text)
-        if text:
+        if self._held_out is not None:
+            self._held_out.append(text)
+        elif text:
             self.output.emit(text)
 
     def _read_err(self) -> None:
-        if text := self._err.decode(self.process.readAllStandardError().data()):
+        text = self._err.decode(self.process.readAllStandardError().data())
+        if self._held_err is not None:
+            self._held_err = (self._held_err + text)[-ERR_MAX:]
+        elif text:
             self.output.emit(text)
 
     def _finished(self, code: int, status: QProcess.ExitStatus) -> None:
@@ -143,6 +159,8 @@ class Runner(QObject):
             seconds=self._clock.elapsed() / 1000,
             stopped=self._stopped,
             crashed=status == QProcess.ExitStatus.CrashExit,
+            out="".join(self._held_out or []),
+            err=self._held_err or "",
         )
         if self._splitter:
             rest, report = self._splitter.finish()

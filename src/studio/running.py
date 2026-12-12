@@ -34,6 +34,7 @@ class RunControl(QObject):
         panel = window.output_panel
         self.runner.output.connect(panel.write)
         self.runner.finished.connect(self._finished)
+        self._then = None  # takes the Result of what is running
         panel.sent.connect(self.runner.write)
         panel.end_input.connect(self.runner.close_input)
         window.stop_button.clicked.connect(self.stop)
@@ -58,27 +59,35 @@ class RunControl(QObject):
         window.problems.set_run_errors([])  # of the run before
         window.set_panel(window.output_panel, True)
         window.output_panel.message(f"$ ramen run {path.name}")
-        self._set_running(True)
-        self._show_result("Running…")
-        self.runner.start(
-            window.tools.path("ramen"), ["run", str(path), "--json"], cwd=path.parent
+        self.show_result("Running…")
+        self.launch(
+            window.tools.path("ramen"), ["run", str(path), "--json"], path.parent, self._ran
         )
 
-    def _show_result(self, text: str) -> None:
+    def launch(self, program: Path, args: list[str], cwd: Path, then,
+               takes_input: bool = True, **how) -> None:
+        """Start one tool; `then(result)` is called when it has ended. Stop ends it."""
+        self._then = then
+        self.window.stop_button.setEnabled(True)
+        self.window.output_panel.set_running(takes_input)
+        self.runner.start(program, args, cwd=cwd, **how)
+
+    def show_result(self, text: str) -> None:
         self.window.status_bar.set_result(text)
         self.window.status_line.summary.setText(text)  # or it would say "Not run yet"
 
     def stop(self) -> None:
         self.runner.stop()
 
-    def _set_running(self, running: bool) -> None:
-        self.window.stop_button.setEnabled(running)
-        self.window.output_panel.set_running(running)
-
     def _finished(self, result: Result) -> None:
-        self._set_running(False)
+        self.window.stop_button.setEnabled(False)
+        self.window.output_panel.set_running(False)
+        then, self._then = self._then, None
+        then(result)
+
+    def _ran(self, result: Result) -> None:
         panel = self.window.output_panel
-        show = self._show_result
+        show = self.show_result
         took = f"{result.seconds:.2f} s"
         report = result.report
         if result.start_error:
@@ -91,10 +100,7 @@ class RunControl(QObject):
             panel.message(f"ramen ended without a report (exit code {result.exit_code}).", theme.RED)
             show("Run failed: no report")
         elif errors := [e for e in report["errors"] if isinstance(e, dict)]:
-            for error in errors:
-                problem = problem_from(error)
-                link = problem if problem.file and problem.line else None
-                panel.message(error_text(error), theme.RED, link, f"line {problem.line}")
+            self.show_errors(errors)
             self.window.problems.set_run_errors(errors)
             line = errors[0].get("line")
             show(f"Run failed: {errors[0].get('type', 'Error')}" + (f" on line {line}" if line else ""))
@@ -104,3 +110,12 @@ class RunControl(QObject):
         else:  # os.exit(n)
             panel.message(f"The program ended with exit code {result.exit_code}.")
             show(f"Run ended with code {result.exit_code}")
+
+    def show_errors(self, errors: list[dict]) -> None:
+        """Errors of a JSON report, in the output, with a clickable "line N"."""
+        for error in errors:
+            problem = problem_from(error)
+            link = problem if problem.file and problem.line else None
+            self.window.output_panel.message(
+                error_text(error), theme.RED, link, f"line {problem.line}"
+            )

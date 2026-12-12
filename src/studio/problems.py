@@ -142,6 +142,7 @@ class ProblemControl(QObject):
         window.status_bar.set_errors(len(found) if known else None)
         for editor in window.editor_area.editors():
             self._mark(editor)
+        window.build.show_steps()
 
     def _same(self, one: Problem, other: Problem) -> bool:
         return (one.line, one.column, one.message) == (other.line, other.column, other.message) and (

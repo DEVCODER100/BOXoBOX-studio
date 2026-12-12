@@ -23,7 +23,8 @@ EXPECTED = [
     ("Go", [("Go to file…", "Ctrl+P", True), ("Go to line…", "Ctrl+G", False),
             ("Back", "Alt+Left", True), ("Forward", "Alt+Right", True)]),
     ("Run", [("Run file", "Ctrl+F5", False), ("Build", "Ctrl+Shift+B", False),
-             ("Check for errors", "", False), ("Run tests", "", False)]),
+             ("Build and run", "", False), ("Check for errors", "", False),
+             ("Run tests", "", False), ("Memory limit…", "", False)]),
     ("Terminal", [("New terminal", "Ctrl+Shift+`", False), ("Run current file", "", False),
                   ("Clear", "", False), ("RAMEN prompt", "", False)]),
     ("⋯", [("Keyboard shortcuts", "", True), ("Color theme", "", True),
@@ -79,8 +80,8 @@ def test_auto_save_shows_on_and_off(window):
 
 
 def test_unbuilt_items_say_when_they_come(window):
-    window.actions_by_id["run.build"].trigger()  # "Save" is built since Part 2
-    assert window.status_bar.note.text() == "Build comes in Part 5"
+    window.actions_by_id["edit.format"].trigger()  # "Build" is built since Part 5
+    assert window.status_bar.note.text() == "Format file comes in Part 7"
     window.actions_by_id["run.tests"].trigger()  # "Run file" is built since Part 3
     assert window.status_bar.note.text() == "Run tests comes in Part 7"
 

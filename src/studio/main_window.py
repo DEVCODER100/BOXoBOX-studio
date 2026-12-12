@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QSizePolicy,
+    QSpinBox,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__, files, icons, menus, theme
 from .about import AboutBox
+from .building import BuildControl
 from .panels.activity_bar import ActivityBar
 from .panels.editor_area import EditorArea
 from .panels.output_panel import OutputPanel
@@ -70,7 +72,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.status_bar)
         self.setCentralWidget(root)
 
+        self.memory_limit = settings.value("build/memoryLimit", 0, int) if settings else 0  # MB
         self.run_control = RunControl(self)
+        self.build = BuildControl(self)  # before the files: it follows the tabs
         self._connect()
         self._connect_files()
         self.problems = ProblemControl(self)  # after the files: it follows the tabs
@@ -181,6 +185,9 @@ class MainWindow(QMainWindow):
             "terminal.run_current": self.run_control.run,
             "run.file": self.run_control.run,
             "run.check": lambda: self.problems.check_now(),
+            "run.build": self.build.build,
+            "run.build_run": lambda: self.build.build(then_run=True),
+            "run.memory": self.choose_memory_limit,
             "more.about": self.show_about,
         }
         for action_id, handler in handlers.items():
@@ -221,6 +228,23 @@ class MainWindow(QMainWindow):
 
     def _update_activity(self) -> None:
         self.activity_bar.set_active(None if self.sidebar.isHidden() else self.sidebar.view)
+
+    def choose_memory_limit(self) -> None:
+        """For `boxobox build --memory-limit`. 0 leaves the tool's own limit."""
+        self.memory_dialog = box = QInputDialog(self)
+        box.setWindowTitle("Memory limit")
+        box.setLabelText("Memory limit of built programs, in MB:")
+        box.setInputMode(QInputDialog.InputMode.IntInput)
+        box.setIntRange(0, 1_000_000)
+        box.setIntValue(self.memory_limit)
+        box.findChild(QSpinBox).setSpecialValueText("Default (1 GB)")
+        box.intValueSelected.connect(self.set_memory_limit)
+        box.open()
+
+    def set_memory_limit(self, megabytes: int) -> None:
+        self.memory_limit = megabytes
+        if self.settings:
+            self.settings.setValue("build/memoryLimit", megabytes)
 
     # Editing
 

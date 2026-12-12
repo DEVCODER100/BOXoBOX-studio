@@ -1,6 +1,7 @@
 """Every menu and shortcut of the app, as in design/screenshots/menus.png.
 
-Added to the design (see docs/DECISIONS.md): Format file, Run tests, RAMEN prompt.
+Added to the design (see docs/DECISIONS.md): Format file, Run tests, RAMEN prompt,
+and from the plan of Part 5: Build and run, Memory limit.
 Items marked `later` are shown greyed out.
 """
 
@@ -71,9 +72,11 @@ MENUS: tuple[tuple[str, tuple[Item, ...]], ...] = (
     )),
     ("Run", (
         Item("run.file", "Run file", "Ctrl+F5"),
-        Item("run.build", "Build", "Ctrl+Shift+B", part=5),
+        Item("run.build", "Build", "Ctrl+Shift+B"),
+        Item("run.build_run", "Build and run"),
         Item("run.check", "Check for errors"),
         Item("run.tests", "Run tests", part=7),
+        Item("run.memory", "Memory limit…"),
     )),
     ("Terminal", (
         # With Shift held, the ` key sends ~ on many keyboard layouts.
