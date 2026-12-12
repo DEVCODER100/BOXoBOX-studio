@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from PySide6.QtGui import QTextCursor
 
 from studio.editor.code_editor import utf16_offset
 from studio.editor.hover import expression_at
+from studio.tools.inspector import Facts, TypedFunction
 
 EXAMPLES = Path(__file__).parent / "examples"
 LIMIT = 60_000  # ms
@@ -238,3 +240,18 @@ def test_long_names_stay_inside_the_panel(open_example, qtbot, tmp_path):
     row = deck.variables.rows[-2]  # the parameter; the last row is n
     assert row.name.toolTip() == f"{long}_too" and row.type.width() >= 80
     assert deck.outline.rows[0].place.geometry().right() < deck.outline.rows[0].width()
+
+
+def test_a_file_with_many_functions_does_not_freeze_the_window(make_window, qtbot):
+    window = make_window()
+    typed = tuple(
+        TypedFunction(f"f{i}", i + 1, (("a", "int", i + 1), ("b", "int", i + 1)), ())
+        for i in range(500)
+    )
+    facts = Facts(typed, tuple((f.name, f.line) for f in typed))
+    clock = time.monotonic()
+    window.right_panel.show_facts(facts, "")
+    qtbot.wait(10)
+    assert time.monotonic() - clock < 6  # it took about 20 s
+    assert len(window.right_panel.variables.rows) == 1500
+    assert window.right_panel.variables.rows[-1].isVisible()

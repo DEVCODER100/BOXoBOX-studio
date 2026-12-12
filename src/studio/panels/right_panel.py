@@ -365,8 +365,10 @@ class RightPanel(QScrollArea):
         self.show_facts(None, "")
 
     def show_facts(self, facts, note: str) -> None:
-        self.variables.show_facts(facts, note)
-        self.outline.show_facts(facts, note)
+        for part in (self.variables, self.outline):
+            part.hide()  # filled while visible, hundreds of rows freeze the window
+            part.show_facts(facts, note)
+            part.show()
 
     def use_settings(self, settings) -> None:
         """Restore what is open and the editor settings, and remember changes."""
