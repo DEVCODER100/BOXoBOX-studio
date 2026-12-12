@@ -49,6 +49,7 @@ def test_success(open_example, qtbot):
     assert "$ ramen run hello.rmn\nhello\nhéllo 🍜\nFinished in " in text
     assert '{"ok"' not in text
     assert window.status_bar.result.text().startswith("Run OK in ")
+    assert window.status_line.summary.text() == window.status_bar.result.text()
     assert not window.stop_button.isEnabled()
     assert window.output_panel.input_row.isHidden()
 

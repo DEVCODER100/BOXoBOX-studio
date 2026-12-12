@@ -57,10 +57,14 @@ class RunControl(QObject):
         window.set_panel(window.output_panel, True)
         window.output_panel.message(f"$ ramen run {path.name}")
         self._set_running(True)
-        window.status_bar.set_result("Running…")
+        self._show_result("Running…")
         self.runner.start(
             window.tools.path("ramen"), ["run", str(path), "--json"], cwd=path.parent
         )
+
+    def _show_result(self, text: str) -> None:
+        self.window.status_bar.set_result(text)
+        self.window.status_line.summary.setText(text)  # or it would say "Not run yet"
 
     def stop(self) -> None:
         self.runner.stop()
@@ -72,7 +76,7 @@ class RunControl(QObject):
     def _finished(self, result: Result) -> None:
         self._set_running(False)
         panel = self.window.output_panel
-        show = self.window.status_bar.set_result
+        show = self._show_result
         took = f"{result.seconds:.2f} s"
         report = result.report
         if result.start_error:
