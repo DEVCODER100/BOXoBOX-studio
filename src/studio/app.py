@@ -4,10 +4,19 @@ import argparse
 import os
 import sys
 
+from PySide6.QtCore import QLoggingCategory
 from PySide6.QtWidgets import QApplication
 
 from . import icons, theme
 from .main_window import MainWindow
+
+
+def quiet_qt_warnings() -> None:
+    """Qt 6.9+ warns "Failed to register with host portal" on some desktops.
+
+    It is harmless: the desktop already knows which app this is.
+    """
+    QLoggingCategory.setFilterRules("qt.qpa.services.warning=false")
 
 
 def setup_app(app: QApplication) -> None:
@@ -41,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
         os.environ["QT_SCALE_FACTOR"] = "1"
 
+    quiet_qt_warnings()
     app = QApplication.instance() or QApplication(sys.argv[:1])
     setup_app(app)
     window = MainWindow()
