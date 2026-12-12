@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from . import __version__, files, icons, menus, theme
 from .about import AboutBox
 from .building import BuildControl
+from .insight import InsightControl
 from .panels.activity_bar import ActivityBar
 from .panels.editor_area import EditorArea
 from .panels.output_panel import OutputPanel
@@ -79,6 +80,7 @@ class MainWindow(QMainWindow):
         self._connect_files()
         self._connect_settings()
         self.problems = ProblemControl(self)  # after the files: it follows the tabs
+        self.insight = InsightControl(self)
         self._update_activity()
 
     # Layout
@@ -454,6 +456,7 @@ class MainWindow(QMainWindow):
         self.save_session()
         self.run_control.runner.shutdown()
         self.problems.checker.shutdown()
+        self.insight.inspector.shutdown()
         event.accept()
 
     # Questions to the user (the tests answer these themselves)

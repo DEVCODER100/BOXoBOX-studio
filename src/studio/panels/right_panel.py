@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from .. import icons, theme
 from ..editor.code_editor import tip
@@ -156,6 +156,101 @@ class ProblemList(QWidget):
             self.rows.append(row)
 
 
+class FactList(QWidget):
+    """Rows that are made again for each answer of ramen, with a note above them."""
+
+    def __init__(self):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self.note = label("", tone="muted", size="small")
+        self.note.setTextFormat(Qt.TextFormat.PlainText)
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        self.rows: list[QWidget] = []
+
+    def clear(self, note: str) -> None:
+        self.note.setText(note)
+        self.note.setVisible(bool(note))
+        for row in self.rows:
+            row.hide()
+            row.deleteLater()
+        self.rows = []
+
+    def add(self, row: QWidget) -> None:
+        self.layout().addWidget(row)
+        self.rows.append(row)
+
+
+def plain(text: str, tone: str = "", size: str = "") -> QLabel:
+    """A label for names from the user's file: never read as rich text."""
+    result = label(text, tone=tone, size=size)
+    result.setTextFormat(Qt.TextFormat.PlainText)
+    return result
+
+
+class VariableRow(QWidget):
+    def __init__(self, name: str, type_: str):
+        super().__init__()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        self.name, self.type = plain(name), plain(type_)
+        # list[...] and dict[...] hold other things: blue. Simple types: purple.
+        self.type.setStyleSheet(f"color: {theme.BLUE if '[' in type_ else theme.PURPLE};")
+        self.type.setWordWrap(True)
+        self.type.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        row.addWidget(self.name, 0, Qt.AlignmentFlag.AlignTop)
+        row.addWidget(self.type, 1)
+
+
+class VariableList(FactList):
+    """Name and type, as `ramen types` reports them: fully typed functions only."""
+
+    def show_facts(self, facts, note: str) -> None:
+        functions = [f for f in facts.typed if f.variables] if facts else []
+        if facts and not functions:
+            note = note or "No variables. Only fully typed functions are listed."
+        self.clear(note or ("" if facts else "No variables yet"))
+        for function in functions:
+            if len(functions) > 1:
+                self.add(plain(function.name, "muted", "tiny"))
+            for name, type_ in dict.fromkeys((v[0], v[1]) for v in function.variables):
+                self.add(VariableRow(name, type_))
+
+
+class OutlineList(FactList):
+    """The functions of the file. One with a line can be clicked."""
+
+    clicked = Signal(int)  # a line
+
+    def show_facts(self, facts, note: str) -> None:
+        if facts and not facts.outline:
+            note = note or "No functions"
+        self.clear(note or ("" if facts else "No functions yet"))
+        for name, line in facts.outline if facts else ():
+            self.add(self._row(name, line))
+
+    def _row(self, name: str, line: int | None) -> QWidget:
+        item = QWidget() if line is None else button("", "outlineRow")
+        row = QHBoxLayout(item)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        item.setFixedHeight(20)
+        item.name = plain(name, "muted" if line is None else "")
+        item.place = plain("" if line is None else f"line {line}", "muted")
+        row.addWidget(item.name)
+        row.addStretch()
+        row.addWidget(item.place)
+        if line is not None:
+            item.setAccessibleName(f"{name}, line {line}")
+            for part in (item.name, item.place):
+                part.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            item.clicked.connect(lambda _=False, n=line: self.clicked.emit(n))
+        return item
+
+
 class Stepper(QWidget):
     """A label with minus and plus buttons around a number."""
 
@@ -225,15 +320,22 @@ class RightPanel(QScrollArea):
 
         self.sections["boxes"].add_row("Check", "–")
         self.sections["boxes"].add_row("Build", "–")
-        self.sections["variables"].add_row("No variables yet")
+        self.variables = VariableList()
+        self.sections["variables"].rows.addWidget(self.variables)
         self.problem_list = ProblemList()
         self.sections["problems"].rows.addWidget(self.problem_list)
-        self.sections["outline"].add_row("No functions yet")
+        self.outline = OutlineList()
+        self.sections["outline"].rows.addWidget(self.outline)
         self.sections["changes"].add_row("Comes later")
         self.text_size = Stepper("Text size", theme.TEXT_SIZE, theme.TEXT_SIZE_MIN, theme.TEXT_SIZE_MAX)
         self.line_gap = Stepper("Line gap", theme.LINE_GAP, theme.LINE_GAP_MIN, theme.LINE_GAP_MAX)
         self.sections["settings"].rows.addWidget(self.text_size)
         self.sections["settings"].rows.addWidget(self.line_gap)
+        self.show_facts(None, "")
+
+    def show_facts(self, facts, note: str) -> None:
+        self.variables.show_facts(facts, note)
+        self.outline.show_facts(facts, note)
 
     def use_settings(self, settings) -> None:
         """Restore what is open and the editor settings, and remember changes."""

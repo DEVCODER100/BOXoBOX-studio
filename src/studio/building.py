@@ -1,6 +1,5 @@
 """Build: `ramen check --native`, then `boxobox build`, and for Build and run the program."""
 
-import json
 import re
 import sys
 from dataclasses import dataclass
@@ -11,6 +10,7 @@ from PySide6.QtCore import QElapsedTimer, QObject
 from . import theme
 from .problems import Checked
 from .tools.checker import NO_ANSWER, Problem, problem_from
+from .tools.inspector import native_answer
 from .tools.runner import Result
 
 # The error block that boxobox and compiled programs print (docs/CLI.md, "Text output").
@@ -44,21 +44,6 @@ def error_in_text(text: str, folder: Path) -> dict | None:
         "line": int(found["line"]),
         "column": int(found["column"] or 1),
     }
-
-
-def native_answer(text: str) -> list | dict | None:
-    """The list of functions, or the report of a file with errors, or None if unreadable."""
-    try:
-        answer = json.loads(text)
-        if isinstance(answer, dict):
-            errors = [e for e in answer["errors"] if isinstance(e, dict)]
-            return {"errors": errors} if errors else None
-        if all(isinstance(f["function"], str) and isinstance(f["reasons"], list)
-               and isinstance(f["compilable"], bool) for f in answer):
-            return answer
-    except (ValueError, RecursionError, KeyError, TypeError):
-        pass
-    return None
 
 
 @dataclass

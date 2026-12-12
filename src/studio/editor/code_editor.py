@@ -143,6 +143,9 @@ class CodeEditor(QPlainTextEdit):
         self.checked = None  # the last answer of `ramen check`, see problems.py
         self.marks: list = []  # (cursor over the underlined text, problem)
         self.marked: list | None = []  # the problems last given to set_problems
+        self.facts = None  # the last good answer of `ramen types`, see insight.py
+        self.facts_of: tuple | None = None  # the (path, text) it is about
+        self.facts_note = ""  # why there is no newer one
         self.highlighter = RamenHighlighter(document)
         if path is not None:
             self.load(path)

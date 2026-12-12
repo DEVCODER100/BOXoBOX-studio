@@ -187,6 +187,10 @@ QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
 QSplitter::handle {{ background: transparent; }}
 
+QPushButton[kind="outlineRow"] {{ border: 1px solid transparent; }}
+QPushButton[kind="outlineRow"]:hover {{ background: {RAISED}; }}
+QPushButton[kind="outlineRow"]:focus {{ border-color: {MUTED}; }}
+
 #problemRow {{ border: 1px solid transparent; border-radius: {RADIUS}px; }}
 #problemRow:hover {{ background: {RAISED}; }}
 #problemRow:focus {{ border-color: {MUTED}; }}
