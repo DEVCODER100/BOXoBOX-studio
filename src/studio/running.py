@@ -5,6 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject
 
 from . import theme
+from .tools.checker import problem_from
 from .tools.runner import Result, Runner
 
 
@@ -54,6 +55,7 @@ class RunControl(QObject):
             window.status_bar.set_note("Not run: the file was not saved")
             return
         path = editor.path
+        window.problems.set_run_errors([])  # of the run before
         window.set_panel(window.output_panel, True)
         window.output_panel.message(f"$ ramen run {path.name}")
         self._set_running(True)
@@ -90,7 +92,10 @@ class RunControl(QObject):
             show("Run failed: no report")
         elif errors := [e for e in report["errors"] if isinstance(e, dict)]:
             for error in errors:
-                panel.message(error_text(error), theme.RED)
+                problem = problem_from(error)
+                link = problem if problem.file and problem.line else None
+                panel.message(error_text(error), theme.RED, link, f"line {problem.line}")
+            self.window.problems.set_run_errors(errors)
             line = errors[0].get("line")
             show(f"Run failed: {errors[0].get('type', 'Error')}" + (f" on line {line}" if line else ""))
         elif report["ok"]:

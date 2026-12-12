@@ -187,5 +187,9 @@ QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
 QSplitter::handle {{ background: transparent; }}
 
+#problemRow {{ border: 1px solid transparent; border-radius: {RADIUS}px; }}
+#problemRow:hover {{ background: {RAISED}; }}
+#problemRow:focus {{ border-color: {MUTED}; }}
+
 #statusBar {{ background: {BACKGROUND}; border-top: 1px solid {BORDER}; }}
 """

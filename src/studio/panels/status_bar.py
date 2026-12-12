@@ -25,6 +25,13 @@ class StatusBar(QFrame):
         for item in (self.note, self.auto_save, self.language):
             layout.addWidget(item)
 
+    def set_errors(self, count: int | None) -> None:
+        """None means not checked."""
+        if count is None:
+            self.problems.setText("Not checked")
+        else:
+            self.problems.setText(f"{count} error{'' if count == 1 else 's'}")
+
     def set_note(self, text: str) -> None:
         self.note.setText(text)
 

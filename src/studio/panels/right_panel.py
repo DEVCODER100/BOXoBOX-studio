@@ -1,7 +1,8 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from .. import icons, theme
+from ..editor.code_editor import tip
 from ..widgets import button, label
 
 # id, title, open at start
@@ -62,6 +63,94 @@ class Section(QFrame):
         if value:
             row.addWidget(label(value, tone="muted"))
         self.rows.addLayout(row)
+
+
+class ProblemRow(QFrame):
+    """One error: where it is and what it says. A click goes there."""
+
+    clicked = Signal()
+
+    def __init__(self, problem, where: str):
+        super().__init__()
+        self.setObjectName("problemRow")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setAccessibleName(f"{where}: {problem.message}")
+        self.problem = problem
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 4, 6, 4)
+        layout.setSpacing(1)
+        self.where = label(where, tone="muted", size="tiny")
+        self.message = label(f"{problem.type}: {problem.message}", size="small")
+        for part in (self.where, self.message):
+            part.setTextFormat(Qt.TextFormat.PlainText)  # messages hold < and >
+            part.setWordWrap(True)
+            part.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            layout.addWidget(part)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
+            self.clicked.emit()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+        else:
+            super().keyPressEvent(event)
+
+
+def place(problem, current) -> str:
+    """"line 2, column 5", with the file name when it is not the current file."""
+    parts = []
+    if problem.file and (current is None or problem.file.resolve() != current.resolve()):
+        parts.append(problem.file.name)
+    if problem.line is not None:
+        parts.append(f"line {problem.line}")
+        if problem.column is not None:
+            parts.append(f"column {problem.column}")
+    return ", ".join(parts) or "no line"
+
+
+class ProblemList(QWidget):
+    """The number of errors and, under it, one row for each."""
+
+    clicked = Signal(object)  # a Problem
+
+    def __init__(self):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        head = QHBoxLayout()
+        head.addWidget(label("Errors"))
+        head.addStretch()
+        self.count = label("–", tone="muted")
+        head.addWidget(self.count)
+        layout.addLayout(head)
+        self.failure = label("", tone="muted", size="small")
+        self.failure.setTextFormat(Qt.TextFormat.PlainText)
+        self.failure.setWordWrap(True)
+        self.failure.hide()
+        layout.addWidget(self.failure)
+        self.rows: list[ProblemRow] = []
+
+    def show_problems(self, problems: list | None, current, failure: str = "") -> None:
+        """None means not known: nothing was checked."""
+        self.count.setText("–" if problems is None else str(len(problems)))
+        color = theme.MUTED if problems is None else theme.RED if problems else theme.GREEN
+        self.count.setStyleSheet(f"color: {color};")
+        self.failure.setText(failure)
+        self.failure.setVisible(bool(failure))
+        for row in self.rows:
+            row.hide()
+            row.deleteLater()
+        self.rows = []
+        for problem in problems or []:
+            row = ProblemRow(problem, place(problem, current))
+            row.setToolTip(tip([problem]))
+            row.clicked.connect(lambda p=problem: self.clicked.emit(p))
+            self.layout().addWidget(row)
+            self.rows.append(row)
 
 
 class Stepper(QWidget):
@@ -129,7 +218,8 @@ class RightPanel(QScrollArea):
         self.sections["boxes"].add_row("Check", "–")
         self.sections["boxes"].add_row("Build", "–")
         self.sections["variables"].add_row("No variables yet")
-        self.sections["problems"].add_row("Errors", "–")
+        self.problem_list = ProblemList()
+        self.sections["problems"].rows.addWidget(self.problem_list)
         self.sections["outline"].add_row("No functions yet")
         self.sections["changes"].add_row("Comes later")
         self.text_size = Stepper("Text size", theme.TEXT_SIZE, theme.TEXT_SIZE_MIN, theme.TEXT_SIZE_MAX)

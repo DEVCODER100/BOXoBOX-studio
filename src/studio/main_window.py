@@ -31,6 +31,7 @@ from .panels.right_panel import RightPanel
 from .panels.sidebar import Sidebar
 from .panels.status_bar import StatusBar
 from .panels.status_line import StatusLine
+from .problems import ProblemControl
 from .running import RunControl
 from .tools.config import REPOS, Tools
 from .widgets import button
@@ -72,6 +73,7 @@ class MainWindow(QMainWindow):
         self.run_control = RunControl(self)
         self._connect()
         self._connect_files()
+        self.problems = ProblemControl(self)  # after the files: it follows the tabs
         self._update_activity()
 
     # Layout
@@ -178,6 +180,7 @@ class MainWindow(QMainWindow):
             "terminal.clear": self.output_panel.clear,
             "terminal.run_current": self.run_control.run,
             "run.file": self.run_control.run,
+            "run.check": lambda: self.problems.check_now(),
             "more.about": self.show_about,
         }
         for action_id, handler in handlers.items():
@@ -413,6 +416,7 @@ class MainWindow(QMainWindow):
             return
         self.save_session()
         self.run_control.runner.shutdown()
+        self.problems.checker.shutdown()
         event.accept()
 
     # Questions to the user (the tests answer these themselves)

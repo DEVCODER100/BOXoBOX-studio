@@ -1,10 +1,17 @@
 """One file in one tab: line numbers, current-line shade, 4-space indent."""
 
+import html
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeyEvent, QPainter, QTextCursor
-from PySide6.QtWidgets import QPlainTextDocumentLayout, QPlainTextEdit, QWidget
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QKeyEvent, QPainter, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import (
+    QPlainTextDocumentLayout,
+    QPlainTextEdit,
+    QTextEdit,
+    QToolTip,
+    QWidget,
+)
 
 from .. import files, theme
 from .highlighter import RamenHighlighter
@@ -14,6 +21,39 @@ AUTO_SAVE_MS = 1000  # quiet time after the last key press
 TOP_PADDING = 14
 NUMBER_LEFT = 16
 NUMBER_COLUMN = 38  # from the number to the code, for up to three digits
+DOT = 6  # the red dot before the number of a line with an error
+
+
+def utf16_offset(text: str, column: int) -> int:
+    """Where Qt has the character that ramen calls `column` (from 1) of this line.
+
+    ramen counts characters; Qt counts UTF-16 units, so an emoji is 1 and 2.
+    """
+    return len(text[: max(column - 1, 0)].encode("utf-16-le", errors="surrogatepass")) // 2
+
+
+def underline_span(text: str, column: int) -> tuple[int, int]:
+    """(first, after last) Qt position to underline: the word or sign at `column`."""
+    if not text:
+        return 0, 0
+    start = min(max(column - 1, 0), len(text) - 1)  # past the end: the last one
+    end = start + 1
+    if text[start].isalnum() or text[start] == "_":
+        while end < len(text) and (text[end].isalnum() or text[end] == "_"):
+            end += 1
+    return utf16_offset(text, start + 1), utf16_offset(text, end + 1)
+
+
+def tip(problems) -> str:
+    """The hover text: message and fix."""
+    parts = []
+    for problem in problems:
+        text = f"{problem.type}: {problem.message}"
+        if problem.fix:
+            text += f"\nFix: {problem.fix}"
+        parts.append(text)
+    # As a rich text, so that Qt wraps it and never reads the message as HTML.
+    return f"<p style='white-space: pre-wrap'>{html.escape(chr(10).join(parts))}</p>"
 
 
 class CodeLayout(QPlainTextDocumentLayout):
@@ -40,8 +80,20 @@ class Gutter(QWidget):
         super().__init__(editor)
         self.editor = editor
 
+    def event(self, event):
+        if event.type() == QEvent.Type.ToolTip:
+            block = self.editor.cursorForPosition(QPoint(0, event.pos().y() - TOP_PADDING)).block()
+            found = [p for c, p in self.editor.marks if c.blockNumber() == block.blockNumber()]
+            if found:
+                QToolTip.showText(event.globalPos(), tip(found), self)
+            else:
+                QToolTip.hideText()
+            return True
+        return super().event(event)
+
     def paintEvent(self, event):
         editor = self.editor
+        marked = {cursor.blockNumber() for cursor, _ in editor.marks}
         painter = QPainter(self)
         painter.setFont(editor.font())
         current = editor.textCursor().blockNumber()
@@ -58,12 +110,19 @@ class Gutter(QWidget):
                 Qt.AlignmentFlag.AlignVCenter,
                 str(block.blockNumber() + 1),
             )
+            if block.blockNumber() in marked:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(theme.RED))
+                middle = top + (editor.line_height - DOT) / 2
+                painter.drawEllipse(QRectF((NUMBER_LEFT - DOT) / 2, middle, DOT, DOT))
             top += height
             block = block.next()
 
 
 class CodeEditor(QPlainTextEdit):
     idle = Signal()  # typing has stopped: time to auto save
+    saved = Signal()
 
     def __init__(self, path: Path | None = None, parent: QWidget | None = None):
         super().__init__(parent)
@@ -79,6 +138,8 @@ class CodeEditor(QPlainTextEdit):
         self.newline = "\n"
         self.bom = False
         self.disk: bytes | None = None  # the file as we last read or wrote it
+        self.checked = None  # the last answer of `ramen check`, see problems.py
+        self.marks: list = []  # (cursor over the underlined text, problem)
         self.highlighter = RamenHighlighter(document)
         if path is not None:
             self.load(path)
@@ -115,6 +176,7 @@ class CodeEditor(QPlainTextEdit):
         self.timer.stop()
         self.set_path(target)
         self.document().setModified(False)
+        self.saved.emit()
 
     def set_path(self, path: Path | None) -> None:
         self.path = path
@@ -192,6 +254,63 @@ class CodeEditor(QPlainTextEdit):
         cursor.setPosition(anchor)
         cursor.setPosition(new_end, QTextCursor.MoveMode.KeepAnchor)
         self.setTextCursor(cursor)
+
+    # Errors
+
+    def position_of(self, line: int, column: int) -> int:
+        """The Qt position of ramen's line and column."""
+        block = self.document().findBlockByNumber(max(1, min(line, self.blockCount())) - 1)
+        offset = utf16_offset(block.text(), column)
+        return block.position() + min(offset, block.length() - 1)
+
+    def set_problems(self, problems: list) -> None:
+        """Underline these errors. The underlines then move with the text."""
+        style = QTextCharFormat()
+        style.setUnderlineStyle(QTextCharFormat.UnderlineStyle.WaveUnderline)
+        style.setUnderlineColor(QColor(theme.RED))
+        self.marks, selections = [], []
+        for problem in problems:
+            if problem.line is None or problem.line > self.blockCount():
+                continue
+            block = self.document().findBlockByNumber(problem.line - 1)
+            start, end = underline_span(block.text(), problem.column or 1)
+            cursor = QTextCursor(self.document())
+            cursor.setPosition(block.position() + start)
+            cursor.setPosition(block.position() + end, QTextCursor.MoveMode.KeepAnchor)
+            selection = QTextEdit.ExtraSelection()
+            selection.cursor, selection.format = cursor, style
+            selections.append(selection)
+            self.marks.append((cursor, problem))
+        self.setExtraSelections(selections)
+        self.gutter.update()
+
+    def problems_at(self, point: QPoint) -> list:
+        """The errors underlined under this point of the text."""
+        found = []
+        for cursor, problem in self.marks:
+            edge = QTextCursor(cursor)
+            edge.setPosition(cursor.selectionStart())
+            left = self.cursorRect(edge)
+            edge.setPosition(cursor.selectionEnd())
+            area = left.united(self.cursorRect(edge)).adjusted(-2, -3, 2, 3)
+            if area.contains(point):
+                found.append(problem)
+        return found
+
+    def viewportEvent(self, event):
+        if event.type() == QEvent.Type.ToolTip:
+            if found := self.problems_at(event.pos()):
+                QToolTip.showText(event.globalPos(), tip(found), self.viewport())
+            else:
+                QToolTip.hideText()
+            return True
+        return super().viewportEvent(event)
+
+    def go_to(self, line: int, column: int) -> None:
+        cursor = self.textCursor()
+        cursor.setPosition(self.position_of(line, column))
+        self.setTextCursor(cursor)
+        self.centerCursor()
 
     # Keys
 

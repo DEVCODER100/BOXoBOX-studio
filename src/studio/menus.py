@@ -72,7 +72,7 @@ MENUS: tuple[tuple[str, tuple[Item, ...]], ...] = (
     ("Run", (
         Item("run.file", "Run file", "Ctrl+F5"),
         Item("run.build", "Build", "Ctrl+Shift+B", part=5),
-        Item("run.check", "Check for errors", part=4),
+        Item("run.check", "Check for errors"),
         Item("run.tests", "Run tests", part=7),
     )),
     ("Terminal", (

@@ -1,4 +1,4 @@
-from PySide6.QtCore import QTimer, Qt, Signal
+from PySide6.QtCore import QEvent, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QKeySequence, QShortcut, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QPlainTextEdit, QVBoxLayout
 
@@ -28,6 +28,7 @@ class OutputPanel(QFrame):
 
     sent = Signal(str)  # a line for the program
     end_input = Signal()
+    link_clicked = Signal(object)  # the Problem of a "line N"
 
     def __init__(self):
         super().__init__()
@@ -54,7 +55,10 @@ class OutputPanel(QFrame):
         self.text.setAccessibleName("Output")
         self.text.setPlaceholderText("The output of your runs appears here.")
         self.text.document().setDocumentMargin(0)
+        self.text.viewport().setMouseTracking(True)
+        self.text.viewport().installEventFilter(self)
         layout.addWidget(self.text, 1)
+        self.links: list = []  # what the n-th link goes to
 
         self.input_row = QFrame()
         row = QHBoxLayout(self.input_row)
@@ -109,22 +113,34 @@ class OutputPanel(QFrame):
             text = "\n".join(parts[1:])
         self._insert(wrap(text, len(self.text.document().lastBlock().text())))
 
-    def message(self, text: str, color: str = theme.MUTED) -> None:
-        """A line of the app's own, in its own color, after the program's output."""
+    def message(self, text: str, color: str = theme.MUTED, link=None, linked: str = "") -> None:
+        """A line of the app's own, in its own color, after the program's output.
+
+        With `link`, the part `linked` of the text can be clicked.
+        """
         self.flush()
         start = "\n" if self.text.document().lastBlock().text() else ""
-        self._insert(f"{start}{text}\n", color)
+        before, found, after = text.partition(linked) if link and linked else (text, "", "")
+        self._insert(start + before, color)
+        if found:
+            self.links.append(link)
+            self._insert(found, color, anchor=str(len(self.links) - 1))
+        self._insert(after + "\n", color)
 
     def echo(self, text: str) -> None:
         """What the user typed, right after the program's prompt."""
         self.flush()
         self._insert(f"{text}\n", theme.BLUE)
 
-    def _insert(self, text: str, color: str = theme.TEXT) -> None:
+    def _insert(self, text: str, color: str = theme.TEXT, anchor: str = "") -> None:
         bar = self.text.verticalScrollBar()
         at_end = bar.value() >= bar.maximum() - 2
         style = QTextCharFormat()
         style.setForeground(QColor(color))
+        if anchor:
+            style.setAnchor(True)
+            style.setAnchorHref(anchor)
+            style.setFontUnderline(True)
         cursor = QTextCursor(self.text.document())
         cursor.movePosition(QTextCursor.MoveOperation.End)
         cursor.insertText(text, style)
@@ -135,6 +151,24 @@ class OutputPanel(QFrame):
         self.timer.stop()
         self._pending, self._size = [], 0
         self.text.clear()
+        self.links = []
+
+    # Links
+
+    def eventFilter(self, watched, event):
+        kind = event.type()
+        if kind in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease):
+            anchor = self.text.anchorAt(event.position().toPoint())
+            if kind == QEvent.Type.MouseMove:
+                shape = Qt.CursorShape.PointingHandCursor if anchor else Qt.CursorShape.IBeamCursor
+                watched.setCursor(shape)
+            elif (
+                anchor
+                and event.button() == Qt.MouseButton.LeftButton
+                and not self.text.textCursor().hasSelection()
+            ):
+                self.link_clicked.emit(self.links[int(anchor)])
+        return super().eventFilter(watched, event)
 
     # Input
 
