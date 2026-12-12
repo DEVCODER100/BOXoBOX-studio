@@ -52,7 +52,7 @@ MENU_PADDING = 8
 # Smallest sizes when the user drags a border
 SIDEBAR_MIN = 140
 RIGHT_PANEL_MIN = 230
-OUTPUT_MIN = 70
+OUTPUT_MIN = 110  # header, a line of output and the input box
 EDITOR_MIN_WIDTH = 300
 EDITOR_MIN_HEIGHT = 120
 

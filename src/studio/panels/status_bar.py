@@ -15,16 +15,21 @@ class StatusBar(QFrame):
         layout.setContentsMargins(14, 1, 14, 0)
         layout.setSpacing(18)
         self.problems = label("Not checked", tone="muted", size="tiny")
+        self.result = label("", tone="muted", size="tiny")  # of the last run
         self.note = label("Ready", tone="muted", size="tiny")
         self.auto_save = label("Auto save on", tone="muted", size="tiny")
         self.language = label("RAMEN", tone="muted", size="tiny")
         layout.addWidget(self.problems)
+        layout.addWidget(self.result)
         layout.addStretch()
         for item in (self.note, self.auto_save, self.language):
             layout.addWidget(item)
 
     def set_note(self, text: str) -> None:
         self.note.setText(text)
+
+    def set_result(self, text: str) -> None:
+        self.result.setText(text)
 
     def set_auto_save(self, on: bool) -> None:
         self.auto_save.setText(f"Auto save {'on' if on else 'off'}")

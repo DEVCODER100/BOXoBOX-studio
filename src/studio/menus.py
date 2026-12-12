@@ -70,7 +70,7 @@ MENUS: tuple[tuple[str, tuple[Item, ...]], ...] = (
         Item("go.forward", "Forward", "Alt+Right", later=True),
     )),
     ("Run", (
-        Item("run.file", "Run file", "Ctrl+F5", part=3),
+        Item("run.file", "Run file", "Ctrl+F5"),
         Item("run.build", "Build", "Ctrl+Shift+B", part=5),
         Item("run.check", "Check for errors", part=4),
         Item("run.tests", "Run tests", part=7),
@@ -78,7 +78,7 @@ MENUS: tuple[tuple[str, tuple[Item, ...]], ...] = (
     ("Terminal", (
         # With Shift held, the ` key sends ~ on many keyboard layouts.
         Item("terminal.new", "New terminal", "Ctrl+Shift+`", ("Ctrl+Shift+`", "Ctrl+~", "Ctrl+Shift+~")),
-        Item("terminal.run_current", "Run current file", part=3),
+        Item("terminal.run_current", "Run current file"),
         Item("terminal.clear", "Clear"),
         Item("terminal.prompt", "RAMEN prompt", part=7),
     )),

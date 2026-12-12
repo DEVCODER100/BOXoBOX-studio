@@ -67,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     window.resize(min(theme.WINDOW_WIDTH, screen.width()), min(theme.WINDOW_HEIGHT, screen.height()))
     window.show()
     window.restore_session()
+    window.check_tools()
     return app.exec()
 
 

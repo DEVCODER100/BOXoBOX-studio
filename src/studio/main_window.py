@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__, files, icons, menus, theme
+from .about import AboutBox
 from .panels.activity_bar import ActivityBar
 from .panels.editor_area import EditorArea
 from .panels.output_panel import OutputPanel
@@ -30,6 +31,8 @@ from .panels.right_panel import RightPanel
 from .panels.sidebar import Sidebar
 from .panels.status_bar import StatusBar
 from .panels.status_line import StatusLine
+from .running import RunControl
+from .tools.config import REPOS, Tools
 from .widgets import button
 
 FILTERS = "RAMEN files (*.rmn);;All files (*)"
@@ -40,6 +43,7 @@ class MainWindow(QMainWindow):
         """With `settings`, the folder, tabs and auto save choice are remembered."""
         super().__init__()
         self.settings = settings
+        self.tools = Tools(settings)
         self.folder: Path | None = None
         self._restoring = False
         self.setWindowTitle("BOXoBOX Studio")
@@ -65,6 +69,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.status_bar)
         self.setCentralWidget(root)
 
+        self.run_control = RunControl(self)
         self._connect()
         self._connect_files()
         self._update_activity()
@@ -100,7 +105,7 @@ class MainWindow(QMainWindow):
         self.stop_button = button("Stop", "outline")
         self.stop_button.setIcon(icons.icon("stop", theme.MUTED, 10))
         self.stop_button.setFixedSize(68, 26)
-        self.stop_button.setEnabled(False)  # nothing runs until Part 3
+        self.stop_button.setEnabled(False)  # until something runs
         self.run_button = button("Run", "run")
         self.run_button.setIcon(icons.icon("play", theme.BACKGROUND, 10))
         self.run_button.setIconSize(QSize(10, 10))
@@ -171,6 +176,8 @@ class MainWindow(QMainWindow):
             "view.deck": lambda: self.toggle(self.right_panel),
             "terminal.new": lambda: self.set_panel(self.output_panel, True),
             "terminal.clear": self.output_panel.clear,
+            "terminal.run_current": self.run_control.run,
+            "run.file": self.run_control.run,
             "more.about": self.show_about,
         }
         for action_id, handler in handlers.items():
@@ -405,6 +412,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self.save_session()
+        self.run_control.runner.shutdown()
         event.accept()
 
     # Questions to the user (the tests answer these themselves)
@@ -488,8 +496,13 @@ class MainWindow(QMainWindow):
         return f"BOXoBOX Studio {__version__}\nA code editor for RAMEN and BOXoBOX."
 
     def show_about(self) -> None:
-        box = QMessageBox(self)
-        box.setWindowTitle("About BOXoBOX")
-        box.setIconPixmap(icons.logo_pixmap(48))
-        box.setText(self.about_text())
-        box.open()
+        self.about_box = AboutBox(self)
+        self.about_box.open()
+
+    def check_tools(self) -> None:
+        """Say clearly when ramen or boxobox is not where it should be."""
+        problems = {tool: self.tools.problem(tool) for tool in REPOS}
+        if missing := [text for text in problems.values() if text]:
+            self.status_bar.set_note(missing[0].splitlines()[0])
+        if problems["ramen"]:  # boxobox is only needed for Build
+            self.show_error("\n\n".join(missing))

@@ -81,8 +81,8 @@ def test_auto_save_shows_on_and_off(window):
 def test_unbuilt_items_say_when_they_come(window):
     window.actions_by_id["run.build"].trigger()  # "Save" is built since Part 2
     assert window.status_bar.note.text() == "Build comes in Part 5"
-    window.run_button.click()
-    assert window.status_bar.note.text() == "Run file comes in Part 3"
+    window.actions_by_id["run.tests"].trigger()  # "Run file" is built since Part 3
+    assert window.status_bar.note.text() == "Run tests comes in Part 7"
 
 
 def test_about(window):
