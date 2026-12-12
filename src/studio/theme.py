@@ -22,6 +22,7 @@ BLUE = "#86BFE8"
 # Derived from the colors above
 DISABLED = "#5D5967"  # greyed out "Later" items
 GREEN_HOVER = "#A5E0C0"
+SELECTION = "#423C52"  # selected code, visible on the current-line shade
 
 RADIUS = 6
 GAP = 10
@@ -59,7 +60,7 @@ WINDOW_HEIGHT = 900
 WINDOW_MIN_WIDTH = 940
 WINDOW_MIN_HEIGHT = 540
 
-# Editor settings (the editor itself comes in Part 2)
+# Editor settings
 TEXT_SIZE, TEXT_SIZE_MIN, TEXT_SIZE_MAX = 15, 11, 24
 LINE_GAP, LINE_GAP_MIN, LINE_GAP_MAX = 20, 14, 28
 
@@ -145,6 +146,10 @@ QPlainTextEdit {{
     background: transparent; border: 0; color: {TEXT};
     font-family: "{CODE_FONT}"; font-size: {SMALL_SIZE}px;
     selection-background-color: {BORDER}; selection-color: {TEXT};
+}}
+
+QPlainTextEdit#codeEditor {{
+    font-size: {TEXT_SIZE}px; selection-background-color: {SELECTION};
 }}
 
 QScrollArea, #rightColumn {{ background: transparent; border: 0; }}
