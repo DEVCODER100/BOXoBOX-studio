@@ -4,12 +4,13 @@ from pathlib import Path
 
 from .. import theme
 from ..explorer import Explorer
+from .search_panel import SearchPanel
 from ..widgets import label
 
 # view id: (title, text while there is nothing to show)
 VIEWS = {
     "explorer": ("Explorer", "No folder open"),
-    "search": ("Search", "Search comes in Part 7"),
+    "search": ("Search", ""),
 }
 
 
@@ -29,6 +30,8 @@ class Sidebar(QFrame):
         layout.addWidget(self.message)
         self.explorer = Explorer()
         layout.addWidget(self.explorer, 1)
+        self.search = SearchPanel()
+        layout.addWidget(self.search, 1)
         layout.addStretch()
         self.view = ""
         self.show_view("explorer")
@@ -40,8 +43,10 @@ class Sidebar(QFrame):
         self.message.setText(message)
         tree = view == "explorer" and self.explorer.folder is not None
         self.explorer.setVisible(tree)
-        self.message.setVisible(not tree)
+        self.search.setVisible(view == "search")
+        self.message.setVisible(not tree and bool(message))
 
     def set_folder(self, folder: Path) -> None:
         self.explorer.set_folder(folder)
+        self.search.set_folder(folder)
         self.show_view(self.view)

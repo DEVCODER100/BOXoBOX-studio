@@ -357,6 +357,15 @@ class CodeEditor(QPlainTextEdit):
         self.setTextCursor(cursor)
         self.centerCursor()
 
+    def select_span(self, line: int, column: int, length: int) -> None:
+        """Select `length` characters from ramen's line and column."""
+        cursor = self.textCursor()
+        cursor.setPosition(self.position_of(line, column))
+        end = self.position_of(line, column + length)
+        cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+        self.setTextCursor(cursor)
+        self.centerCursor()
+
     # Keys
 
     def event(self, event):

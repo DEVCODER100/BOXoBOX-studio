@@ -179,7 +179,7 @@ class MainWindow(QMainWindow):
         act = self.actions_by_id
         handlers = {
             "view.explorer": lambda: self.show_view("explorer"),
-            "view.search": lambda: self.show_view("search"),
+            "view.search": self.show_search,
             "view.sidebar": lambda: self.toggle(self.sidebar),
             "view.terminal": lambda: self.toggle(self.output_panel),
             "view.deck": lambda: self.toggle(self.right_panel),
@@ -209,6 +209,8 @@ class MainWindow(QMainWindow):
         self.deck_button.clicked.connect(act["view.deck"].trigger)
         self.run_button.clicked.connect(act["run.file"].trigger)
         self.activity_bar.clicked.connect(self._activity_clicked)
+        self.sidebar.search.unsaved = self._unsaved_texts
+        self.sidebar.search.activated.connect(self.open_match)
 
     def _activity_clicked(self, key: str) -> None:
         if key == "run":
@@ -216,7 +218,33 @@ class MainWindow(QMainWindow):
         elif self.sidebar.view == key and not self.sidebar.isHidden():
             self.set_panel(self.sidebar, False)
         else:
-            self.show_view(key)
+            self.show_search() if key == "search" else self.show_view(key)
+
+    def show_search(self) -> None:
+        """Ctrl+Shift+F: the Search view, ready to type in."""
+        editor = self.editor_area.current()
+        selected = editor.textCursor().selectedText() if editor else ""
+        self.show_view("search")
+        box = self.sidebar.search.input
+        if selected and "\u2029" not in selected:
+            box.setText(selected)
+        box.setFocus()
+        box.selectAll()
+
+    def _unsaved_texts(self) -> dict[Path, str]:
+        return {
+            e.path.resolve(): e.text()
+            for e in self.editor_area.editors()
+            if e.path and e.is_modified()
+        }
+
+    def open_match(self, match) -> None:
+        if not self.open_path(match.path):
+            return
+        editor = self.editor_area.current()
+        if match.line <= editor.blockCount():
+            editor.select_span(match.line, match.column, match.length)
+        editor.setFocus()
 
     def show_view(self, view: str) -> None:
         self.sidebar.show_view(view)
