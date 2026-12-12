@@ -3,6 +3,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLay
 
 from .. import icons, theme
 from ..editor.code_editor import tip
+from .status_line import MARKS, STEPS
 from ..widgets import button, label
 
 # id, title, open at start
@@ -66,6 +67,32 @@ class Section(QFrame):
         if value:
             row.addWidget(label(value, tone="muted"))
         self.rows.addLayout(row)
+
+
+class CompilerBoxes(QWidget):
+    """The steps the tools really report, and the time of the last build."""
+
+    def __init__(self):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self.values = {}
+        names = [(step, f"{number} {step}") for number, step in enumerate(STEPS, 1)]
+        for key, name in (*names, ("time", "Total time")):
+            row = QHBoxLayout()
+            row.addWidget(label(name))
+            row.addStretch()
+            self.values[key] = label("–", tone="muted")
+            row.addWidget(self.values[key])
+            layout.addLayout(row)
+
+    def show_steps(self, states: dict, seconds: float | None) -> None:
+        for step, state in states.items():
+            sign, color = MARKS[state]
+            word = "" if state is None else " passed" if state else " failed"
+            self.values[step].setText(f'<span style="color: {color}">{sign}</span>{word}')
+        self.values["time"].setText("–" if seconds is None else f"{seconds:.2f} s")
 
 
 class ProblemRow(QFrame):
@@ -318,8 +345,8 @@ class RightPanel(QScrollArea):
         self.setWidget(column)
         column.setAutoFillBackground(False)
 
-        self.sections["boxes"].add_row("Check", "–")
-        self.sections["boxes"].add_row("Build", "–")
+        self.boxes = CompilerBoxes()
+        self.sections["boxes"].rows.addWidget(self.boxes)
         self.variables = VariableList()
         self.sections["variables"].rows.addWidget(self.variables)
         self.problem_list = ProblemList()

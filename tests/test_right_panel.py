@@ -1,5 +1,6 @@
 """The right panel: settings, Variables, Outline, hover types and Compiler boxes."""
 
+import re
 import shutil
 from pathlib import Path
 
@@ -201,3 +202,18 @@ def test_hover_finds_expressions_in_f_strings_and_not_in_plain_strings():
     assert expression_at(expressions, line, 1, line.index(" x'") + 1) == ("f'{p.get()} x'", "str")
     assert expression_at(expressions, line, 1, line.index('"x"') + 1) is None
     assert expression_at(expressions, line, 1, len(line) - 2) == ("x", "bool")
+
+
+def test_compiler_boxes_show_what_really_passed(open_example, qtbot):
+    window, editor = open_example("compiled.rmn")
+    values = window.right_panel.boxes.values
+    qtbot.waitUntil(lambda: "passed" in values["Check"].text(), timeout=LIMIT)
+    assert values["Build"].text().endswith("</span>") and values["time"].text() == "–"
+
+    window.actions_by_id["run.build"].trigger()
+    qtbot.waitUntil(lambda: "passed" in values["Build"].text(), timeout=LIMIT)
+    assert re.fullmatch(r"\d+\.\d\d s", values["time"].text())
+
+    editor.insertPlainText(" ")  # other text: nothing has passed for it
+    assert "passed" not in values["Build"].text() and values["time"].text() == "–"
+    window.run_control.runner.shutdown()

@@ -62,7 +62,7 @@ class BuildControl(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.built: dict = {}  # editor -> (text, passed) of its last build
+        self.built: dict = {}  # editor -> (path, text, passed, seconds) of its last build
         area = window.editor_area
         area.opened.connect(
             lambda editor: editor.textChanged.connect(self.show_steps)
@@ -81,14 +81,22 @@ class BuildControl(QObject):
         checked = editor.checked
         if checked and not checked.failure and (checked.path, checked.text) == (editor.path, text):
             states["Check"] = not checked.problems
-        path, built_text, passed = self.built.get(editor, (None, None, None))
-        if (path, built_text) == (editor.path, text):
-            states["Build"] = passed
+        if built := self._built(editor):
+            states["Build"] = built[2]
         return states
 
+    def _built(self, editor) -> tuple | None:
+        """The last build of this editor, if it was of the text that is shown."""
+        built = self.built.get(editor)
+        return built if built and built[:2] == (editor.path, editor.text()) else None
+
     def show_steps(self) -> None:
-        for step, state in self.step_states().items():
+        states = self.step_states()
+        for step, state in states.items():
             self.window.status_line.set_step(step, state)
+        editor = self.window.editor_area.current()
+        built = self._built(editor) if editor else None
+        self.window.right_panel.boxes.show_steps(states, built[3] if built else None)
 
     # Building
 
@@ -281,7 +289,8 @@ class BuildControl(QObject):
 
     def _set_built(self, job: Job, passed: bool) -> None:
         if self._unchanged(job):
-            self.built[job.editor] = (job.source, job.text, passed)
+            seconds = job.clock.elapsed() / 1000
+            self.built[job.editor] = (job.source, job.text, passed, seconds)
         self.show_steps()
 
     def _failed(self, job: Job, summary: str) -> None:
