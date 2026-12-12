@@ -1,4 +1,4 @@
-"""Build, with the real ramen and boxobox commands on the files in tests/examples/."""
+"""Build, with the real ramen and boxobox commands on the programs in conftest.py."""
 
 import shutil
 from pathlib import Path
@@ -8,17 +8,16 @@ from PySide6.QtCore import QSettings
 
 from studio import building
 
-EXAMPLES = Path(__file__).parent / "examples"
 LIMIT = 120_000  # ms; a build runs zig
 
 
 @pytest.fixture
-def open_example(make_window, tmp_path):
+def open_example(make_window, tmp_path, examples):
     window = make_window()
 
     def open_(name, as_name=None):
         path = tmp_path / (as_name or name)
-        shutil.copy(EXAMPLES / name, path)
+        shutil.copy(examples / name, path)
         assert window.open_path(path)
         return window, window.editor_area.current()
 

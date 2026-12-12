@@ -1,21 +1,19 @@
 """IR view and C view, with the real ramen and boxobox."""
 
 import shutil
-from pathlib import Path
 
 import pytest
 
-EXAMPLES = Path(__file__).parent / "examples"
 LIMIT = 120_000  # ms
 
 
 @pytest.fixture
-def open_example(make_window, tmp_path, qtbot):
+def open_example(make_window, tmp_path, qtbot, examples):
     window = make_window()
 
     def open_copy(name):
         path = tmp_path / name
-        shutil.copy(EXAMPLES / name, path)
+        shutil.copy(examples / name, path)
         assert window.open_path(path)
         return window, path
 

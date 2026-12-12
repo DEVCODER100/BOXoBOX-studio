@@ -1,8 +1,7 @@
-"""Run and Stop, with the real ramen command on the files in tests/examples/."""
+"""Run and Stop, with the real ramen command on the programs in conftest.py."""
 
 import shutil
 import time
-from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt, QTimer
@@ -10,17 +9,16 @@ from PySide6.QtCore import Qt, QTimer
 from studio.panels.output_panel import MAX_LINE, MAX_LINES
 from studio.running import error_text
 
-EXAMPLES = Path(__file__).parent / "examples"
 LIMIT = 60_000  # ms; no run here needs more than a few seconds
 
 
 @pytest.fixture
-def open_example(make_window, tmp_path):
+def open_example(make_window, tmp_path, examples):
     window = make_window()
 
     def open_(name):
         path = tmp_path / name
-        shutil.copy(EXAMPLES / name, path)
+        shutil.copy(examples / name, path)
         assert window.open_path(path)
         return window, window.editor_area.current()
 

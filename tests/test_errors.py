@@ -1,7 +1,6 @@
 """Errors and Problems, with the real `ramen check` and `ramen run`."""
 
 import shutil
-from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
@@ -10,17 +9,16 @@ from PySide6.QtGui import QTextCursor
 from studio.editor.code_editor import tip, underline_span, utf16_offset
 from studio.tools.checker import NO_ANSWER, Problem
 
-EXAMPLES = Path(__file__).parent / "examples"
 LIMIT = 60_000  # ms
 
 
 @pytest.fixture
-def open_example(make_window, tmp_path):
+def open_example(make_window, tmp_path, examples):
     window = make_window()
 
     def open_(name, *also):
         for other in (name, *also):
-            shutil.copy(EXAMPLES / other, tmp_path / other)
+            shutil.copy(examples / other, tmp_path / other)
         assert window.open_path(tmp_path / name)
         return window, window.editor_area.current()
 

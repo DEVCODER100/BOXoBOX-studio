@@ -3,7 +3,6 @@
 import re
 import shutil
 import time
-from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QSettings
@@ -13,7 +12,6 @@ from studio.editor.code_editor import utf16_offset
 from studio.editor.hover import expression_at
 from studio.tools.inspector import Facts, TypedFunction
 
-EXAMPLES = Path(__file__).parent / "examples"
 LIMIT = 60_000  # ms
 
 
@@ -69,11 +67,11 @@ def test_open_sections_and_settings_survive_a_restart(make_window, tmp_path):
 
 
 @pytest.fixture
-def open_example(make_window, tmp_path):
+def open_example(make_window, tmp_path, examples):
     window = make_window()
 
     def open_(name):
-        shutil.copy(EXAMPLES / name, tmp_path / name)
+        shutil.copy(examples / name, tmp_path / name)
         assert window.open_path(tmp_path / name)
         return window, window.editor_area.current()
 
