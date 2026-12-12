@@ -107,6 +107,8 @@ class BuildControl(QObject):
         if editor is None:
             window.status_bar.set_note("Open a file to build it")
             return
+        if window.file_editor() is None:
+            return
         if run.runner.is_running():
             window.status_bar.set_note("A program is already running. Press Stop first.")
             return

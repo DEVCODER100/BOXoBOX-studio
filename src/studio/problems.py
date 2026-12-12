@@ -50,6 +50,8 @@ class ProblemControl(QObject):
         if editor is None:
             window.status_bar.set_note("Open a file to check it")
             return
+        if window.file_editor() is None:
+            return
         if problem := window.tools.problem("ramen"):
             window.show_error(problem)
             return

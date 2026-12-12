@@ -138,6 +138,8 @@ class CodeEditor(QPlainTextEdit):
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
 
         self.path = None
+        self.view = None  # the key of a read-only view tab, see show_text
+        self.view_language = ""
         self.newline = "\n"
         self.bom = False
         self.disk: bytes | None = None  # the file as we last read or wrote it
@@ -184,6 +186,17 @@ class CodeEditor(QPlainTextEdit):
         self.set_path(target)
         self.document().setModified(False)
         self.saved.emit()
+
+    def show_text(self, text: str) -> None:
+        """Become, or renew, a read-only view of `text` without RAMEN's colors."""
+        self.highlighter.setDocument(None)
+        self.setReadOnly(True)
+        self.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
+        self.setPlainText(text)
+        self.document().setModified(False)
 
     def set_path(self, path: Path | None) -> None:
         self.path = path

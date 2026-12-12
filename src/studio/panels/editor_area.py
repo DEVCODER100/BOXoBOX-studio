@@ -87,6 +87,18 @@ class EditorArea(QFrame):
         self.show_editor(editor)
         return editor
 
+    def open_view(self, key: tuple, title: str, language: str, text: str) -> CodeEditor:
+        """Show text in a read-only tab. The same key uses the same tab again."""
+        editor = next((e for e in self._editors if e.view == key), None)
+        if editor is None:
+            editor = CodeEditor()
+            editor.view, editor.view_language, editor.untitled = key, language, title
+            editor.show_text(text)
+            return self._add(editor)
+        editor.show_text(text)
+        self.show_editor(editor)
+        return editor
+
     def set_text_size(self, size: int, line_gap: int) -> None:
         self.text_size, self.line_gap = size, line_gap
         for editor in self._editors:
@@ -119,7 +131,8 @@ class EditorArea(QFrame):
         index = self._editors.index(editor)
         dot = "• " if editor.is_modified() else ""
         self.tabs.setTabText(index, dot + self.name_of(editor).replace("&", "&&"))
-        self.tabs.setTabToolTip(index, str(editor.path or "Not saved yet"))
+        self.tabs.setTabToolTip(index, 
+            str(editor.path or ("A read-only view" if editor.view else "Not saved yet")))
 
     def remove(self, editor: CodeEditor) -> None:
         index = self._editors.index(editor)

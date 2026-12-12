@@ -37,6 +37,7 @@ from .panels.status_line import StatusLine
 from .problems import ProblemControl
 from .running import RunControl
 from .tools.config import REPOS, Tools
+from .views import ViewControl
 from .widgets import button
 
 FILTERS = "RAMEN files (*.rmn);;All files (*)"
@@ -75,6 +76,7 @@ class MainWindow(QMainWindow):
 
         self.memory_limit = settings.value("build/memoryLimit", 0, int) if settings else 0  # MB
         self.run_control = RunControl(self)
+        self.views = ViewControl(self)
         self.build = BuildControl(self)  # before the files: it follows the tabs
         self._connect()
         self._connect_files()
@@ -180,6 +182,8 @@ class MainWindow(QMainWindow):
         handlers = {
             "view.explorer": lambda: self.show_view("explorer"),
             "view.search": self.show_search,
+            "view.ir": self.views.ir_view,
+            "view.c": self.views.c_view,
             "view.sidebar": lambda: self.toggle(self.sidebar),
             "view.terminal": lambda: self.toggle(self.output_panel),
             "view.deck": lambda: self.toggle(self.right_panel),
@@ -326,7 +330,8 @@ class MainWindow(QMainWindow):
     def _current_changed(self) -> None:
         editor = self.editor_area.current()
         ramen = editor is None or editor.highlighter.document() is not None
-        self.status_bar.language.setText("RAMEN" if ramen else "Text")
+        language = editor.view_language if editor else ""
+        self.status_bar.language.setText(language or ("RAMEN" if ramen else "Text"))
         self.sidebar.explorer.set_current(editor.path if editor else None)
         self.save_session()
 
@@ -403,7 +408,45 @@ class MainWindow(QMainWindow):
         if editor := self.editor_area.current():
             self.save_as(editor)
 
+    def file_editor(self):
+        """The current editor, unless there is none or it is a read-only view."""
+        editor = self.editor_area.current()
+        if editor is not None and editor.view:
+            self.status_bar.set_note("This is a read-only view. Choose a file's tab first.")
+            return None
+        return editor
+
+    def ready_file(self, *tools: str):
+        """The current .rmn file, saved and ready to give to a tool; or None, saying why."""
+        if self.editor_area.current() is None:
+            self.status_bar.set_note("Open a file first")
+            return None
+        editor = self.file_editor()
+        if editor is None:
+            return None
+        if self.run_control.runner.is_running():
+            self.status_bar.set_note("A program is already running. Press Stop first.")
+            return None
+        for tool in tools:
+            if problem := self.tools.problem(tool):
+                self.show_error(problem)
+                return None
+        unsaved = editor.path is None or editor.is_modified() or not editor.path.is_file()
+        if unsaved and not self.save_editor(editor):
+            self.status_bar.set_note("The file was not saved")
+            return None
+        if editor.path.suffix != ".rmn":
+            self.status_bar.set_note("This works on .rmn files only")
+            return None
+        if editor.changed_on_disk():
+            self.status_bar.set_note("The file changed on disk. Save it first.")
+            return None
+        return editor
+
     def save_editor(self, editor) -> bool:
+        if editor.view:
+            self.status_bar.set_note("This is a read-only view")
+            return False
         if editor.path is None:
             return self.save_as(editor)
         if editor.changed_on_disk() and not self.confirm_overwrite(editor.path):
@@ -411,6 +454,9 @@ class MainWindow(QMainWindow):
         return self._write(editor, editor.path)
 
     def save_as(self, editor) -> bool:
+        if editor.view:
+            self.status_bar.set_note("This is a read-only view")
+            return False
         path = self.ask_save_path(editor)
         if path is None:
             return False

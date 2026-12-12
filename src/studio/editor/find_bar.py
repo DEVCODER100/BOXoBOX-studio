@@ -65,6 +65,7 @@ class FindBar(QFrame):
         editor = self.current_editor()
         if editor is None:
             return
+        replace = replace and not editor.isReadOnly()
         for widget in (self.replacement, self.replace_one, self.replace_every):
             widget.setVisible(replace)
         self.show()
@@ -145,7 +146,7 @@ class FindBar(QFrame):
 
     def replace(self) -> None:
         editor = self.current_editor()
-        if editor is None or not self.query.text():
+        if editor is None or editor.isReadOnly() or not self.query.text():
             return
         cursor = editor.textCursor()
         if cursor.hasSelection() and self._is_match(cursor.selectedText()):
@@ -156,7 +157,7 @@ class FindBar(QFrame):
     def replace_all(self) -> int:
         """Replace every match, as one step for undo."""
         editor, text = self.current_editor(), self.query.text()
-        if editor is None or not text:
+        if editor is None or editor.isReadOnly() or not text:
             return 0
         document = editor.document()
         edit, count = QTextCursor(document), 0
