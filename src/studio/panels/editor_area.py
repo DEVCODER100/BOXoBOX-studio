@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QStackedWidget, QTabBar, QVBo
 
 from .. import theme
 from ..editor.code_editor import CodeEditor
+from ..editor.find_bar import FindBar
 from ..widgets import button, label
 
 
@@ -22,7 +23,7 @@ class EditorArea(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._editors: list[CodeEditor] = []
         self._untitled = 0
-        self.layout_ = layout = QVBoxLayout(self)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(1, 1, 1, 1)
         layout.setSpacing(0)
 
@@ -40,6 +41,9 @@ class EditorArea(QFrame):
         row.addWidget(self.tabs, 0, Qt.AlignmentFlag.AlignBottom)
         row.addStretch()
         layout.addWidget(self.tab_strip)
+
+        self.find_bar = FindBar(self.current)
+        layout.addWidget(self.find_bar)
 
         self.stack = QStackedWidget()
         self.stack.addWidget(self._empty_page())
@@ -122,7 +126,9 @@ class EditorArea(QFrame):
     def _show_current(self, _index: int = 0) -> None:
         editor = self.current()
         if editor is None:
+            self.find_bar.hide()
             self.stack.setCurrentIndex(0)
         else:
             self.stack.setCurrentWidget(editor)
+            self.find_bar.count.setText("")
         self.current_changed.emit()

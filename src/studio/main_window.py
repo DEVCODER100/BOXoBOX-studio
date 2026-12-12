@@ -231,6 +231,8 @@ class MainWindow(QMainWindow):
             "selection.all": lambda: self._edit("selectAll"),
             "selection.line": self.select_line,
             "go.line": self.choose_line,
+            "edit.find": lambda: area.find_bar.open(replace=False),
+            "edit.replace": lambda: area.find_bar.open(replace=True),
         }
         for action_id, handler in handlers.items():
             act[action_id].triggered.connect(lambda _=False, h=handler: h())

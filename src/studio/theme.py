@@ -162,6 +162,15 @@ QPlainTextEdit#codeEditor {{
     font-size: {TEXT_SIZE}px; selection-background-color: {SELECTION};
 }}
 
+#findBar {{ border-bottom: 1px solid {BORDER}; }}
+QLineEdit {{
+    background: {BACKGROUND}; border: 1px solid {BORDER}; border-radius: {RADIUS}px;
+    padding: 3px 8px; font-size: {SMALL_SIZE}px; selection-background-color: {SELECTION};
+}}
+QLineEdit:focus {{ border-color: {MUTED}; }}
+#findBar QPushButton {{ padding: 3px 10px; }}
+#findBar QPushButton:checked {{ background: {RAISED}; color: {TEXT}; border-color: {MUTED}; }}
+
 QScrollArea, #rightColumn {{ background: transparent; border: 0; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
 QScrollBar:horizontal {{ background: transparent; height: 8px; margin: 0; }}
