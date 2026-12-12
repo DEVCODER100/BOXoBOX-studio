@@ -206,3 +206,12 @@ def test_tool_paths_dialog(window, tmp_path):
 def test_error_without_a_place():
     error = {"type": "FileError", "message": "cannot read", "line": None, "column": None, "file": None}
     assert error_text(error) == "FileError: cannot read"
+
+
+def test_a_file_changed_outside_is_not_run_behind_your_back(open_example, qtbot):
+    window, editor = open_example("hello.rmn")
+    editor.path.write_text('print("other text")\n', "utf-8")
+    window.run_button.click()
+    assert not window.run_control.runner.is_running()
+    assert "changed on disk" in window.status_bar.note.text()
+    assert "ramen run" not in output(window)

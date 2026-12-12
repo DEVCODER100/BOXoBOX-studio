@@ -57,6 +57,9 @@ class RunControl(QObject):
         if unsaved and not window.save_editor(editor):
             window.status_bar.set_note("Not run: the file was not saved")
             return
+        if editor.changed_on_disk():  # ramen would run other text than the editor shows
+            window.status_bar.set_note("Not run: the file changed on disk. Save it first.")
+            return
         path = editor.path
         window.problems.set_run_errors([])  # of the run before
         window.set_panel(window.output_panel, True)
