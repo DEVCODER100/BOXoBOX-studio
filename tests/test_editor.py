@@ -129,3 +129,8 @@ def test_a_file_that_is_not_text_is_refused(editor, tmp_path):
     with pytest.raises(files.FileError):
         editor.load(path)
     assert editor.text() == "keep" and editor.path is None
+
+
+def test_pyimport_has_a_color(editor):
+    editor.setPlainText("pyimport math\n")
+    assert color_of(editor, 0, "pyimport") == QColor(theme.PINK)

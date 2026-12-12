@@ -13,6 +13,7 @@ DECLARE_WORDS = ("let", "mut", "fn", "class")
 FLOW_WORDS = (
     "if", "elif", "else", "for", "while", "in", "break", "continue", "return", "pass",
     "match", "case", "try", "except", "finally", "raise", "assert", "import", "from", "as",
+    "pyimport",
     "and", "or", "not",
 )
 TYPE_WORDS = ("int", "float", "str", "bool", "list", "dict", "set", "tuple")
