@@ -2,3 +2,8 @@
 __pycache__/
 *.egg-info/
 build/
+.pytest_cache/
+*.pyc
+dist/
+# local Claude Code settings
+.claude/

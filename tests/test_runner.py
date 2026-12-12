@@ -61,7 +61,7 @@ def test_program_that_cannot_start(qtbot, tmp_path):
 def alive(pid):
     try:
         return Path(f"/proc/{pid}/stat").read_text().split(") ")[1][0] != "Z"
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):  # both mean it is gone
         return False
 
 
