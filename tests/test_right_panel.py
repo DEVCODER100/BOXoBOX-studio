@@ -253,5 +253,8 @@ def test_a_file_with_many_functions_does_not_freeze_the_window(make_window, qtbo
     window.right_panel.show_facts(facts, "")
     qtbot.wait(10)
     assert time.monotonic() - clock < 6  # it took about 20 s
-    assert len(window.right_panel.variables.rows) == 1500
-    assert window.right_panel.variables.rows[-1].isVisible()
+    variables, functions = window.right_panel.variables, window.right_panel.outline
+    # 200 variables under 100 function names, then how many are left out.
+    assert len(variables.rows) == 301 and variables.rows[-1].text() == "and 800 more"
+    assert variables.rows[-1].isVisible()
+    assert len(functions.rows) == 201 and functions.rows[-1].text() == "and 300 more"

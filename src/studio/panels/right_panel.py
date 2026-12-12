@@ -17,6 +17,10 @@ SECTIONS = (
 )
 
 
+# Variables and Outline make one widget per row: thousands would freeze the window.
+MAX_ROWS = 200
+
+
 class Section(QFrame):
     """A titled box that opens and closes."""
 
@@ -210,6 +214,11 @@ class FactList(QWidget):
         self.layout().addWidget(row)
         self.rows.append(row)
 
+    def add_rest(self, count: int) -> None:
+        """Say how many are not shown."""
+        if count > 0:
+            self.add(plain(f"and {count} more", "muted", "tiny"))
+
 
 def plain(text: str, tone: str = "", size: str = "") -> QLabel:
     """A label for names from the user's file: never read as rich text."""
@@ -244,11 +253,17 @@ class VariableList(FactList):
         if facts and not functions:
             note = note or "No variables. Only fully typed functions are listed."
         self.clear(note or ("" if facts else "No variables yet"))
+        shown = hidden = 0
         for function in functions:
-            if len(functions) > 1:
+            found = list(dict.fromkeys((v[0], v[1]) for v in function.variables))
+            fit = found[: MAX_ROWS - shown]
+            if fit and len(functions) > 1:
                 self.add(plain(function.name, "muted", "tiny"))
-            for name, type_ in dict.fromkeys((v[0], v[1]) for v in function.variables):
+            for name, type_ in fit:
                 self.add(VariableRow(name, type_))
+            shown += len(fit)
+            hidden += len(found) - len(fit)
+        self.add_rest(hidden)
 
 
 class OutlineList(FactList):
@@ -260,8 +275,10 @@ class OutlineList(FactList):
         if facts and not facts.outline:
             note = note or "No functions"
         self.clear(note or ("" if facts else "No functions yet"))
-        for name, line in facts.outline if facts else ():
+        outline = facts.outline if facts else ()
+        for name, line in outline[:MAX_ROWS]:
             self.add(self._row(name, line))
+        self.add_rest(len(outline) - MAX_ROWS)
 
     def _row(self, name: str, line: int | None) -> QWidget:
         item = QWidget() if line is None else button("", "outlineRow")
