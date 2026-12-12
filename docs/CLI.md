@@ -120,6 +120,11 @@ A compiled program prints exactly the same. A build that cannot compile says, fo
 12. `ramen test` looks for `test_*.rmn` in the given folder (default: the current folder), so set the folder.
 13. `check` does not report errors inside imported files (seen in Part 4); `run` does.
 
+14. `ramen run` runs the top-level code only: it does **not** call `main` by itself. A compiled program runs
+    `main` only and **leaves out** other top-level statements (seen in Part 5, no warning). So a program prints
+    the same both ways when its only top-level statement is `main()`.
+15. `boxobox build` succeeds when `main` compiles, even if functions that `main` does not use cannot.
+
 ## Different from the first description
 
 - `--help` does not exist per command.
