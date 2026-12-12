@@ -508,7 +508,9 @@ class MainWindow(QMainWindow):
 
     def may_close(self, editor) -> bool:
         """True when closing this tab cannot lose work the user wants."""
-        if not editor.is_modified() or self.auto_save(editor):
+        # A file that was removed outside lives only in this tab now.
+        gone = editor.path is not None and not editor.path.exists()
+        if not gone and (not editor.is_modified() or self.auto_save(editor)):
             return True
         answer = self.ask_unsaved(self.editor_area.name_of(editor))
         if answer == "save":

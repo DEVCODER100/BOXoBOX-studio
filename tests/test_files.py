@@ -241,3 +241,14 @@ def test_folder_and_tabs_are_remembered(make_window, tmp_path, path, qtbot):
     third.restore_session()
     assert [e.path for e in third.editor_area.editors()] == [path]
     assert "b.rmn" in third.status_bar.note.text()
+
+
+def test_closing_the_tab_of_a_removed_file_asks_first(window, path):
+    assert window.open_path(path)
+    path.unlink()
+    window.answer = "cancel"
+    window.close_current()
+    assert window.asked == [path.name] and window.editor_area.editors()
+    window.answer = "discard"
+    window.close_current()
+    assert not window.editor_area.editors() and not path.exists()
