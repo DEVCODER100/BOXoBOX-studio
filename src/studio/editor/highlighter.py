@@ -1,6 +1,6 @@
 """Colors for RAMEN code.
 
-The word lists are the app's own (docs/DECISIONS.md, question k). They were
+The word lists are the app's own. They were
 checked by asking `ramen check` which words it refuses as a variable name.
 """
 

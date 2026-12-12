@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout
 from .. import theme
 from ..widgets import label
 
-# Only the steps the tools really report (docs/DECISIONS.md, question a).
+# Only the steps the tools really report.
 STEPS = ("Check", "Build")
 # (sign, color) by state: passed, failed, not done
 MARKS = {True: ("✓", theme.GREEN), False: ("✗", theme.RED), None: ("–", theme.MUTED)}

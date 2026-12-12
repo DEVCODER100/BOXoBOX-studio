@@ -5,7 +5,7 @@ from ..widgets import label
 
 
 class StatusBar(QFrame):
-    """The bottom line. The git branch stays hidden until Part 8."""
+    """The bottom line. The git branch is not shown yet."""
 
     def __init__(self):
         super().__init__()

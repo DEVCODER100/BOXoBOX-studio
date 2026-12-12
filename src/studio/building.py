@@ -13,7 +13,7 @@ from .tools.checker import NO_ANSWER, Problem, problem_from
 from .tools.inspector import native_answer
 from .tools.runner import Result
 
-# The error block that boxobox and compiled programs print (docs/CLI.md, "Text output").
+# The error block that boxobox and compiled programs print.
 ERROR_AT = re.compile(
     r"^(?P<type>\w+): (?P<message>.*)\n  --> (?P<file>.+), line (?P<line>\d+)"
     r"(?:, column (?P<column>\d+))?(?: \(in .+\))?$",

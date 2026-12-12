@@ -1,4 +1,4 @@
-"""Every menu item and shortcut of the design (design/screenshots/menus.png).
+"""Every menu item and shortcut of the app.
 
 This table is written out again here on purpose: the test must not take it from the app.
 """
@@ -82,7 +82,7 @@ def test_auto_save_shows_on_and_off(window):
 
 
 def test_every_item_that_is_not_greyed_out_does_something(window):
-    """Part 7 built the last items that said "comes in Part 7"."""
+    """Every item that is not greyed out has something to do."""
     for _, actions in menus_of(window):
         for action in actions:
             if action.isEnabled() and action.text() != "Auto save":

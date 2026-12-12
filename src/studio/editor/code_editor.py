@@ -58,7 +58,7 @@ def tip(problems) -> str:
 
 
 class CodeLayout(QPlainTextDocumentLayout):
-    """Gives every line the height of the design, with the text in the middle."""
+    """Gives every line its height (text size times line gap), with the text in the middle."""
 
     line_height = round(theme.TEXT_SIZE * theme.LINE_GAP / 10)
 

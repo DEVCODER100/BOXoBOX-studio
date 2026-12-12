@@ -1,7 +1,5 @@
-"""Every menu and shortcut of the app, as in design/screenshots/menus.png.
+"""Every menu and shortcut of the app.
 
-Added to the design (see docs/DECISIONS.md): IR view, C view, Format file, Run tests, RAMEN prompt,
-and from the plan of Part 5: Build and run, Memory limit.
 Items marked `later` are shown greyed out.
 """
 

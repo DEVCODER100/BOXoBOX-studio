@@ -29,7 +29,7 @@ RADIUS = 6
 GAP = 10
 BORDER_WIDTH = 1
 
-# Sizes from the design. These are the space inside a panel; the *_OUTER
+# Sizes in pixels. These are the space inside a panel; the *_OUTER
 # values add the panel's padding and border.
 ACTIVITY_BAR_WIDTH = 60
 ACTIVITY_BAR_OUTER = ACTIVITY_BAR_WIDTH + 2 * BORDER_WIDTH
