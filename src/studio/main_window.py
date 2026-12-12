@@ -385,7 +385,19 @@ class MainWindow(QMainWindow):
     def choose_folder(self) -> None:
         self._file_dialog("Open folder", QFileDialog.FileMode.Directory, self.open_folder)
 
+    def may_open(self, path: Path) -> bool:
+        """A very large file is opened only if the user says so: it takes long."""
+        if self.editor_area.find_path(path):
+            return True
+        try:
+            size = path.stat().st_size
+        except OSError:
+            return True  # opening it says what is wrong
+        return size <= files.LARGE_BYTES or self.confirm_large(path, size)
+
     def open_path(self, path: Path) -> bool:
+        if not self.may_open(path):
+            return False
         try:
             self.editor_area.open_file(path)
         except files.FileError as error:
@@ -555,6 +567,16 @@ class MainWindow(QMainWindow):
         )
         return answer == buttons.Yes
 
+    def confirm_large(self, path: Path, size: int) -> bool:
+        buttons = QMessageBox.StandardButton
+        answer = QMessageBox.question(
+            self, "Large file",
+            f"{path.name} is {size / 1_000_000:.1f} MB. Opening it can take long "
+            "and use much memory. Open it?",
+            buttons.Yes | buttons.Cancel, buttons.Cancel,
+        )
+        return answer == buttons.Yes
+
     def ask_save_path(self, editor) -> Path | None:
         box = QFileDialog(self, "Save as", str(self._start_folder()), FILTERS)
         box.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
@@ -599,6 +621,8 @@ class MainWindow(QMainWindow):
             self.open_folder(Path(folder))
         missing = []
         for tab in tabs:
+            if not self.may_open(Path(tab)):
+                continue
             try:
                 self.editor_area.open_file(Path(tab))
             except files.FileError:

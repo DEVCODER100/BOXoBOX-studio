@@ -34,6 +34,7 @@ def make_window(qtbot):
         result.asked, result.answer, result.errors = [], "discard", []
         result.ask_unsaved = lambda name: result.asked.append(name) or result.answer
         result.confirm_overwrite = lambda path: False
+        result.confirm_large = lambda path, size: False
         result.ask_save_path = lambda editor: None
         result.show_error = result.errors.append
         qtbot.addWidget(result, before_close_func=lambda w: setattr(w, "answer", "discard"))

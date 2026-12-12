@@ -4,6 +4,8 @@ import pytest
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QKeySequence
 
+from studio.files import LARGE_BYTES
+
 TEXT = "let x = 1\n# héllo ñ 日本語 🍜\n"
 
 
@@ -252,3 +254,28 @@ def test_closing_the_tab_of_a_removed_file_asks_first(window, path):
     window.answer = "discard"
     window.close_current()
     assert not window.editor_area.editors() and not path.exists()
+
+
+def test_a_very_large_file_is_opened_only_after_a_yes(make_window, tmp_path):
+    window = make_window()
+    large = tmp_path / "large.txt"
+    large.write_bytes(b"a line\n" * (LARGE_BYTES // 7 + 1))
+    asked = []
+    window.confirm_large = lambda path, size: asked.append(path.name) or False
+    assert not window.open_path(large)
+    assert asked == ["large.txt"] and not window.editor_area.editors()
+    window.confirm_large = lambda path, size: asked.append(path.name) or True
+    assert window.open_path(large) and len(window.editor_area.editors()) == 1
+    assert window.open_path(large) and len(asked) == 2  # it is open: no second question
+
+
+def test_reopening_the_last_tabs_asks_before_a_very_large_file(make_window, tmp_path):
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    large = tmp_path / "large.txt"
+    large.write_bytes(b"a line\n" * (LARGE_BYTES // 7 + 1))
+    first = make_window(settings)
+    first.confirm_large = lambda path, size: True
+    assert first.open_path(large)
+    again = make_window(settings)
+    again.restore_session()  # the answer of make_window is no
+    assert not again.editor_area.editors()

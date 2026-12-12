@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QIODevice, QSaveFile
 
 BOM = b"\xef\xbb\xbf"
+LARGE_BYTES = 2_000_000  # a larger file is only opened after a question
 
 
 class FileError(Exception):
