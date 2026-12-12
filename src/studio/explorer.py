@@ -32,7 +32,7 @@ def _letter_icon(letter: str, color: str) -> QIcon:
     painter.setPen(QColor(color))
     painter.drawText(0, 0, ICON_SIZE, ICON_SIZE, Qt.AlignmentFlag.AlignCenter, letter)
     painter.end()
-    return QIcon(picture)
+    return icons.untinted(picture)
 
 
 class FileModel(QFileSystemModel):

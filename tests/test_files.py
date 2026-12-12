@@ -59,6 +59,15 @@ def test_auto_save_after_typing_stops(window, path, qtbot):
     assert window.status_bar.auto_save.text() == "Auto save on"
 
 
+def test_auto_save_after_undo(window, path, qtbot):
+    window.open_path(path)
+    editor = window.editor_area.current()
+    qtbot.keyClicks(editor, "ab")
+    qtbot.waitUntil(lambda: path.read_text(encoding="utf-8") == "ab" + TEXT, timeout=3000)
+    editor.undo()
+    qtbot.waitUntil(lambda: path.read_text(encoding="utf-8") == TEXT, timeout=3000)
+
+
 def test_auto_save_off(window, path, qtbot):
     window.open_path(path)
     trigger(window, "file.auto_save")

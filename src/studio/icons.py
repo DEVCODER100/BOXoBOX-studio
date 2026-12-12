@@ -37,7 +37,7 @@ def pixmap(name: str, color: str, size: int, scale: float = 2.0) -> QPixmap:
 
 
 def icon(name: str, color: str, size: int, disabled: str = theme.DISABLED) -> QIcon:
-    result = QIcon(pixmap(name, color, size))
+    result = untinted(pixmap(name, color, size))
     result.addPixmap(pixmap(name, disabled, size), QIcon.Mode.Disabled)
     return result
 
@@ -48,7 +48,14 @@ def logo_pixmap(size: int, scale: float = 2.0) -> QPixmap:
 
 def ramen_icon(size: int) -> QIcon:
     """The noodle bowl, for .rmn files."""
-    return QIcon(_render(QSvgRenderer(str(theme.RAMEN_LOGO)), size, 2.0))
+    return untinted(_render(QSvgRenderer(str(theme.RAMEN_LOGO)), size, 2.0))
+
+
+def untinted(picture: QPixmap) -> QIcon:
+    """An icon that keeps its colors on a selected row."""
+    result = QIcon(picture)
+    result.addPixmap(picture, QIcon.Mode.Selected)
+    return result
 
 
 def app_icon() -> QIcon:

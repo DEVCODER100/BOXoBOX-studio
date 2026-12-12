@@ -61,6 +61,12 @@ def test_rmn_files_have_the_noodle_bowl(window, folder):
     assert picture(icon_of("README.md")) != picture(icons.ramen_icon(14))
 
 
+def test_selecting_a_row_does_not_tint_the_bowl(window):
+    bowl = icons.ramen_icon(14)
+    selected = bowl.pixmap(14, 14, bowl.Mode.Selected).toImage()
+    assert selected == picture(bowl)
+
+
 def test_click_opens_a_file_and_unfolds_a_folder(window, folder, qtbot):
     tree = window.sidebar.explorer.tree
     click(window, qtbot, folder / "main.rmn")
