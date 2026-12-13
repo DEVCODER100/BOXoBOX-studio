@@ -16,6 +16,8 @@ pytestmark = pytest.mark.skipif(os.name != "posix", reason="Linux packaging")
 def archive(folder: Path, top: str = NAME, digest: str = "") -> Path:
     source = folder / "source" / top
     (source / "app" / "_internal").mkdir(parents=True)
+    (source / "app" / "licenses").mkdir()
+    (source / "app" / "licenses" / "python.txt").write_text("notice", "utf-8")
     (source / "app" / "boxobox").write_text("#!/bin/sh\n", "utf-8")
     (source / "app" / "boxobox").chmod(0o755)
     (source / "app" / "_internal" / "library.so").write_text("x", "utf-8")
@@ -41,6 +43,7 @@ def test_the_app_folder_is_taken_from_the_top_folder(tmp_path):
     assert os.access(app / "tools" / "compiler" / "boxobox", os.X_OK)
     assert (app / "tools" / "compiler" / "_internal" / "library.so").is_file()
     assert (app / "tools" / "compiler" / "BOXOBOX_RELEASE").is_file()
+    assert (app / "tools" / "compiler" / "licenses" / "python.txt").read_text("utf-8") == "notice"
     assert (app / "licenses" / "compiler-LICENSE.txt").read_text("utf-8") == "MIT"
 
 

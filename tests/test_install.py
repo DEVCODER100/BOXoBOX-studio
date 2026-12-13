@@ -89,6 +89,31 @@ def test_your_own_boxobox_is_never_touched(home, tmp_path):
     assert mine.read_bytes() == before
 
 
+def test_the_compiler_installed_alone_is_never_written_over(home, tmp_path):
+    program = script(home / ".local/share/boxobox-compiler/app/boxobox", "echo the compiler")
+    before = program.read_bytes()
+    link = home / ".local" / "bin" / "boxobox"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(program)
+    top = release(tmp_path)
+    assert run(home, top / "install.sh").returncode == 0
+    assert run(home, top / "uninstall.sh").returncode == 0
+    assert link.is_symlink() and program.read_bytes() == before
+
+
+def test_a_dead_link_of_the_compiler_is_replaced(home, tmp_path):
+    link = home / ".local" / "bin" / "boxobox"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(home / ".local/share/boxobox-compiler/app/boxobox")  # gone
+    assert run(home, release(tmp_path) / "install.sh").returncode == 0
+    assert not link.is_symlink()
+    # The compiler's install.sh knows this file by exactly this second line.
+    assert link.read_text("utf-8").splitlines()[1] == (
+        "# Written by the BOXoBOX Studio installer. "
+        "uninstall.sh removes only a file with this line."
+    )
+
+
 def test_a_folder_it_did_not_make_is_left_alone(home, tmp_path):
     keep = home / ".local" / "share" / "boxobox" / "keep.txt"
     keep.parent.mkdir(parents=True)

@@ -25,6 +25,7 @@ top="$work/$NAME"
 [ -x "$top/app/boxobox" ] || die "there is no program $NAME/app/boxobox in the archive"
 [ -f "$top/BOXOBOX_RELEASE" ] || die "there is no $NAME/BOXOBOX_RELEASE in the archive"
 [ -f "$top/LICENSE" ] || die "there is no $NAME/LICENSE in the archive"
+[ -d "$top/app/licenses" ] || die "there are no licence notices in $NAME/app/licenses"
 
 mkdir -p "$app/tools/compiler" "$app/licenses"
 cp -a "$top/app/." "$app/tools/compiler/"

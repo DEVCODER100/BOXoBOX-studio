@@ -84,6 +84,12 @@ install_app() {
     fi
 
     # The command of the compiler, only if there is none: `ramen build` calls it.
+    # The compiler's own installer makes it a link to its program. Never write through a link:
+    # that would overwrite the program. A dead link left by that installer is removed.
+    if [ -L "$bin/boxobox" ] && [ ! -e "$bin/boxobox" ] &&
+        [ "$(readlink "$bin/boxobox")" = "$data/boxobox-compiler/app/boxobox" ]; then
+        rm -f -- "$bin/boxobox"
+    fi
     if [ ! -e "$bin/boxobox" ] && [ ! -L "$bin/boxobox" ]; then
         {
             echo '#!/usr/bin/env bash'

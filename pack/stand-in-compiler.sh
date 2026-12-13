@@ -11,13 +11,13 @@ out="$(realpath "$1")"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 top="$work/$name"
-mkdir -p "$top/app/_internal"
+mkdir -p "$top/app/_internal" "$top/app/licenses"
 {
     echo '#!/usr/bin/env bash'
     printf 'exec %q "$@"\n' "$real"
 } >"$top/app/boxobox"
 chmod 755 "$top/app/boxobox"
-echo "A stand-in for tests. Not the compiler." | tee "$top/app/STAND-IN" "$top/app/_internal/STAND-IN" >"$top/LICENSE"
+echo "A stand-in for tests. Not the compiler." | tee "$top/app/STAND-IN" "$top/app/_internal/STAND-IN" "$top/app/licenses/STAND-IN" >"$top/LICENSE"
 language="$("$real" --version | sed -n 's/.*RAMEN \([0-9.]*\).*/\1/p')"
 echo "boxobox-compiler 0.0.0-stand-in, compiles RAMEN $language" >"$top/BOXOBOX_RELEASE"
 tar -czf "$out/$name.tar.gz" -C "$work" "$name"
