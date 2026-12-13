@@ -17,7 +17,6 @@ die() {
 
 [ $# -eq 1 ] && [ -f "$1" ] || die "give the compiler archive"
 compiler="$(realpath "$1")"
-[ -f "$compiler.sha256" ] || die "there is no $compiler.sha256"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 python="${PYTHON:-$root/.venv/bin/python}"
 work="$root/build/package"
@@ -26,7 +25,6 @@ check() { # file, expected SHA256
     [ "$(sha256sum "$1" | awk '{ print $1 }')" = "$2" ] || die "wrong checksum: $1"
 }
 
-check "$compiler" "$(awk 'NR == 1 { print $1 }' "$compiler.sha256")"
 mkdir -p "$root/build/downloads"
 zig="$root/build/downloads/$ZIG"
 if [ ! -f "$zig" ]; then
@@ -36,7 +34,9 @@ fi
 check "$zig" "$ZIG_SHA256"
 
 rm -rf -- "$work"
-mkdir -p "$work/compiler"
+mkdir -p "$work"
+# First, so that a wrong archive stops this before the long part.
+bash "$root/pack/add-compiler.sh" "$compiler" "$work/extra"
 "$python" -m PyInstaller --noconfirm --clean --log-level WARN \
     --distpath "$work/pyinstaller" --workpath "$work/work" "$root/pack/boxobox-studio.spec"
 
@@ -48,22 +48,11 @@ mv "$work/pyinstaller/app" "$app"
 mkdir -p "$app/tools/zig" "$app/tools/compiler" "$app/licenses" "$app/share"
 tar -xJf "$zig" -C "$app/tools/zig" --strip-components=1
 
-tar -xzf "$compiler" -C "$work/compiler"
-folder="$(find "$work/compiler" -maxdepth 2 -type d -name app)"
-[ -d "$folder" ] || die "the compiler archive should hold one folder app/"
-cp -a "$folder/." "$app/tools/compiler/"
-[ -x "$app/tools/compiler/boxobox" ] || die "there is no program app/boxobox in the compiler archive"
+cp -a "$work/extra/." "$app/"
 "$app/tools/compiler/boxobox" --version || die "the compiler does not run from its new place"
 
 "$python" -I "$root/pack/licences.py" "$app/licenses" "$work/pyinstaller/libraries.txt"
 cp "$app/tools/zig/LICENSE" "$app/licenses/zig-LICENSE.txt"
-found=0
-while IFS= read -r -d '' file; do
-    cp "$file" "$app/licenses/compiler-$(basename "$file")"
-    found=1
-done < <(find "$work/compiler" -maxdepth 3 -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' \) -print0)
-[ "$found" = 1 ] || die "the compiler archive holds no LICENSE file"
-
 cp "$root/src/studio/assets/logos/boxobox-icon.svg" "$app/share/boxobox-studio.svg"
 cp "$root/uninstall.sh" "$app/uninstall.sh"
 cp "$root/install.sh" "$root/uninstall.sh" "$work/$NAME/"

@@ -103,3 +103,16 @@ def test_the_link_opens_with_xdg_open(qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     open_url(RELEASES)
     qtbot.waitUntil(lambda: opened.is_file() and opened.read_text("utf-8") == RELEASES, timeout=LIMIT)
+
+
+def test_about_shows_the_compiler_version(make_window, qtbot, tmp_path):
+    window = make_window()
+    folder = tmp_path / "compiler"
+    folder.mkdir()
+    release = "boxobox-compiler 0.2.0, compiles RAMEN 0.9.1 (ramen-lang abc)\n"
+    (folder / "BOXOBOX_RELEASE").write_text(release, "utf-8")
+    window.tools.set_path("boxobox", script(folder / "boxobox", "BOXoBOX (compiles RAMEN 0.9.1)"))
+    window.actions_by_id["more.about"].trigger()
+    line = "BOXoBOX (compiles RAMEN 0.9.1), compiler version 0.2.0"
+    qtbot.waitUntil(lambda: line in window.about_box.text().splitlines(), timeout=LIMIT)
+    window.about_box.close()

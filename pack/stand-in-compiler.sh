@@ -4,18 +4,21 @@
 # ~/Projects/BOXoBOX on this machine, so it works nowhere else.
 set -euo pipefail
 
+name=boxobox-compiler-linux-x86_64
 real="$HOME/Projects/BOXoBOX/.venv/bin/boxobox"
 [ -x "$real" ] || { echo "there is no $real" >&2; exit 1; }
 out="$(realpath "$1")"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-mkdir "$work/app"
+top="$work/$name"
+mkdir -p "$top/app/_internal"
 {
     echo '#!/usr/bin/env bash'
     printf 'exec %q "$@"\n' "$real"
-} >"$work/app/boxobox"
-chmod 755 "$work/app/boxobox"
-echo "A stand-in for tests. Not the compiler." | tee "$work/app/STAND-IN" >"$work/LICENSE"
-file=boxobox-compiler-linux-x86_64.tar.gz
-tar -czf "$out/$file" -C "$work" app LICENSE
-(cd "$out" && sha256sum "$file" >"$file.sha256")
+} >"$top/app/boxobox"
+chmod 755 "$top/app/boxobox"
+echo "A stand-in for tests. Not the compiler." | tee "$top/app/STAND-IN" "$top/app/_internal/STAND-IN" >"$top/LICENSE"
+language="$("$real" --version | sed -n 's/.*RAMEN \([0-9.]*\).*/\1/p')"
+echo "boxobox-compiler 0.0.0-stand-in, compiles RAMEN $language" >"$top/BOXOBOX_RELEASE"
+tar -czf "$out/$name.tar.gz" -C "$work" "$name"
+(cd "$out" && sha256sum "$name.tar.gz" >"$name.tar.gz.sha256")

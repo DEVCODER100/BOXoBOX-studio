@@ -1,12 +1,30 @@
 """Ask ramen and boxobox which RAMEN they are for, and compare."""
 
 import re
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
 from .tools.runner import Result, Runner
 
 RAMEN = re.compile(r"RAMEN (\d+\.\d+)")  # the first two numbers
+RELEASE = re.compile(r"boxobox-compiler ([^,\s]+)")
+
+
+def compiler_version(boxobox: Path) -> str | None:
+    """The compiler's own version, which `--version` does not tell.
+
+    A release has it in the file BOXOBOX_RELEASE: next to the program in the packed app,
+    one folder up where the compiler is installed alone.
+    """
+    folder = boxobox.resolve().parent
+    for place in (folder, folder.parent):
+        try:
+            found = RELEASE.search((place / "BOXOBOX_RELEASE").read_text("utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        return found[1] if found else None
+    return None
 
 
 def mismatch(ramen: str, boxobox: str) -> str | None:
@@ -63,6 +81,8 @@ class Versions(QObject):
         answer = result.out.strip()
         if result.exit_code == 0 and answer:
             self.lines[tool] = self._answers[tool] = answer.splitlines()[0]
+            if tool == "boxobox" and (version := compiler_version(self.tools.path(tool))):
+                self.lines[tool] += f", compiler version {version}"
         else:
             self.lines[tool] = f"{tool} did not tell its version."
         if not self._runners:
