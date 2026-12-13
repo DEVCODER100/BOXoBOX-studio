@@ -6,12 +6,14 @@ import signal
 import socket
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
-from PySide6.QtCore import QLoggingCategory, QSettings, QSocketNotifier
+from PySide6.QtCore import QCoreApplication, QLoggingCategory, QSettings, QSocketNotifier
 from PySide6.QtWidgets import QApplication
 
-from . import icons, theme
+from . import __version__, icons, theme
 from .main_window import MainWindow
+from .selftest import self_test
 
 
 def quiet_qt_warnings() -> None:
@@ -76,14 +78,30 @@ def save_screenshot(app: QApplication, window: MainWindow, path: str) -> bool:
     return window.grab().save(path, "PNG")
 
 
+def open_files(window: MainWindow, names: list[str]) -> None:
+    """What was named on the command line, or opened from the file manager."""
+    for name in names:
+        path = Path(name).absolute()
+        if path.is_dir():
+            window.open_folder(path)
+        else:
+            window.open_path(path)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="boxobox-studio", description=__doc__)
+    parser.add_argument("files", nargs="*", help="files or a folder to open")
+    parser.add_argument("--version", action="version", version=f"BOXoBOX Studio {__version__}")
+    parser.add_argument("--self-test", metavar="FILE", help=argparse.SUPPRESS)
     parser.add_argument(
         "--screenshot",
         metavar="PATH",
         help=f"save the window as a {theme.WINDOW_WIDTH}x{theme.WINDOW_HEIGHT} PNG and exit",
     )
     args = parser.parse_args(argv)
+    if args.self_test:
+        app = QCoreApplication.instance() or QCoreApplication(sys.argv[:1])
+        return self_test(Path(args.self_test))
     if args.screenshot:
         # No real screen: same picture on every machine, and no window pops up.
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -106,6 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     window.resize(min(theme.WINDOW_WIDTH, screen.width()), min(theme.WINDOW_HEIGHT, screen.height()))
     window.show()
     window.restore_session()
+    open_files(window, args.files)
     window.check_tools()
     undo = close_on_signals(window)
     try:
