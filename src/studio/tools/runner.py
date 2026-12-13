@@ -9,6 +9,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QObject, QProcess, QProcessEnvironment, Signal
 
+from .env import child_environment
+
 REPORT_START = '{"ok": '
 REPORT_MAX = 1_000_000
 
@@ -84,7 +86,9 @@ class Runner(QObject):
         """
         assert self.process is None, "one run at a time"
         process = self.process = QProcess(self)
-        environment = QProcessEnvironment.systemEnvironment()
+        environment = QProcessEnvironment()
+        for name, value in child_environment(program).items():
+            environment.insert(name, value)
         environment.insert("PYTHONUNBUFFERED", "1")  # or output only comes at the end
         environment.insert("PYTHONUTF8", "1")
         process.setProcessEnvironment(environment)
