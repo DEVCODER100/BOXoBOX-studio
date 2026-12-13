@@ -18,7 +18,8 @@ STEPS = (
     f'style="color:{theme.BLUE}">RAMEN releases page</a>:<br>{RELEASES}',
     "2. In a terminal, in the folder where you saved it, extract it:<br>"
     "<code>tar -xzf ramen-linux.tar.gz</code>",
-    "3. Go into the new folder and run:<br><code>./install.sh</code>",
+    "3. Go into the new folder and run the installer (it needs Python 3.10 or newer):<br>"
+    "<code>cd ramen-linux<br>./install.sh</code>",
     "4. Come back here and press <b>Check again</b>.",
 )
 

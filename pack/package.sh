@@ -5,11 +5,6 @@
 set -euo pipefail
 
 NAME=BOXoBOX-linux-x86_64
-ZIG=zig-x86_64-linux-0.17.1.tar.xz
-ZIG_URL="https://ziglang.org/download/0.17.1/$ZIG"
-# From https://ziglang.org/download/index.json
-ZIG_SHA256=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
-
 die() {
     echo "package.sh: $*" >&2
     exit 1
@@ -21,17 +16,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 python="${PYTHON:-$root/.venv/bin/python}"
 work="$root/build/package"
 
-check() { # file, expected SHA256
-    [ "$(sha256sum "$1" | awk '{ print $1 }')" = "$2" ] || die "wrong checksum: $1"
-}
-
-mkdir -p "$root/build/downloads"
-zig="$root/build/downloads/$ZIG"
-if [ ! -f "$zig" ]; then
-    curl -fL --progress-bar -o "$zig.part" "$ZIG_URL"
-    mv "$zig.part" "$zig"
-fi
-check "$zig" "$ZIG_SHA256"
+zig="$(bash "$root/pack/fetch-zig.sh")"
 
 rm -rf -- "$work"
 mkdir -p "$work"

@@ -1,0 +1,123 @@
+# Makes BOXoBOX-linux-x86_64.tar.gz: installs the latest RAMEN and compiler releases, runs the
+# tests, packs the app and tries the packed app in an empty HOME.
+#
+# A tag v* (the version in pyproject.toml) then puts the two files on a DRAFT release. Nothing is
+# public until you press "Publish release" on GitHub. A pull request, or a start by hand, does the
+# same without any release: the files are only kept with the run.
+#
+# ubuntu-22.04 on purpose: the app then runs on every Linux with glibc 2.35 or newer.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: The tag is the version of the app
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          python - <<'EOF'
+          import os, sys, tomllib
+          sys.path.insert(0, "src")
+          from studio import __version__
+          with open("pyproject.toml", "rb") as file:
+              version = tomllib.load(file)["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          if not tag == f"v{version}" == f"v{__version__}":
+              raise SystemExit(f"tag {tag}, pyproject.toml {version}, studio {__version__}")
+          EOF
+      - name: System libraries that Qt and the packed app need
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv binutils \
+            libegl1 libgl1 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 libicu70 \
+            libxkbcommon0 libxkbcommon-x11-0 libx11-xcb1 libxcb-cursor0 libxcb-glx0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-util1 \
+            libxcb-xfixes0 libxcb-xkb1 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+            libgbm1
+      - name: Python packages
+        run: python -m pip install -e '.[dev,package]'
+      - name: The latest RAMEN and compiler releases, installed for the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/releases" && cd "$RUNNER_TEMP/releases"
+          gh release download --repo DEVCODER100/ramen-lang --pattern 'ramen-linux.tar.gz*'
+          gh release download --repo DEVCODER100/BOXoBOX-compiler-for-RAMEN- \
+            --pattern 'boxobox-compiler-linux-x86_64.tar.gz*'
+          for sum in *.sha256; do sha256sum -c "$sum"; done
+          tar -xzf ramen-linux.tar.gz
+          tar -xzf boxobox-compiler-linux-x86_64.tar.gz
+          bash ramen-linux/install.sh
+          sh boxobox-compiler-linux-x86_64/install.sh
+          # From source the app looks for the compiler here (see the README).
+          mkdir -p "$HOME/Projects/BOXoBOX/.venv/bin"
+          ln -s "$HOME/.local/share/boxobox-compiler/app/boxobox" "$HOME/Projects/BOXoBOX/.venv/bin/boxobox"
+          mkdir "$RUNNER_TEMP/zig"
+          zig="$(bash "$GITHUB_WORKSPACE/pack/fetch-zig.sh")"
+          tar -xJf "$zig" -C "$RUNNER_TEMP/zig" --strip-components=1
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+      - name: Tests, one file at a time
+        run: for file in tests/test_*.py; do echo "== $file"; python -m pytest -q "$file"; done
+      - name: Pack the app
+        run: PYTHON=python pack/package.sh "$RUNNER_TEMP/releases/boxobox-compiler-linux-x86_64.tar.gz"
+      - name: Try the packed app in an empty HOME
+        run: pack/try-release.sh dist/BOXoBOX-linux-x86_64.tar.gz "$RUNNER_TEMP/releases/ramen-linux.tar.gz"
+      - name: Say what went in
+        run: |
+          {
+            echo "Download BOXoBOX-linux-x86_64.tar.gz, extract it and run ./install.sh."
+            echo "Then install RAMEN: https://github.com/DEVCODER100/ramen-lang/releases"
+            echo
+            echo "Inside: $(cat "$RUNNER_TEMP/releases/boxobox-compiler-linux-x86_64/BOXOBOX_RELEASE"), zig 0.17.1."
+            echo "Tested with $("$HOME/.local/bin/ramen" --version)."
+          } > dist/notes.txt
+          cat dist/notes.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: |
+            dist/BOXoBOX-linux-x86_64.tar.gz
+            dist/BOXoBOX-linux-x86_64.tar.gz.sha256
+            dist/notes.txt
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          files="BOXoBOX-linux-x86_64.tar.gz BOXoBOX-linux-x86_64.tar.gz.sha256"
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
+            # Files of a published release are never replaced.
+            test "$draft" = true || { echo "$GITHUB_REF_NAME is already published"; exit 1; }
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $files --draft --verify-tag \
+              --title "BOXoBOX Studio ${GITHUB_REF_NAME#v}" --notes-file notes.txt
+          fi
