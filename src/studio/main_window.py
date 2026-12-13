@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__, files, icons, menus, theme
-from .about import AboutBox
+from .about import AboutBox, ToolPathsDialog
 from .building import BuildControl
 from .extras import ExtraControl
 from .formatting import Formatter
@@ -39,6 +39,7 @@ from .panels.status_line import StatusLine
 from .problems import ProblemControl
 from .running import RunControl
 from .tools.config import REPOS, Tools
+from .versions import Versions
 from .views import ViewControl
 from .widgets import button
 
@@ -51,6 +52,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = settings
         self.tools = Tools(settings)
+        self.versions = Versions(self.tools, self)
         self.folder: Path | None = None
         self._restoring = False
         self.setWindowTitle("BOXoBOX Studio")
@@ -87,6 +89,9 @@ class MainWindow(QMainWindow):
         self._connect_settings()
         self.problems = ProblemControl(self)  # after the files: it follows the tabs
         self.insight = InsightControl(self)
+        self.versions.finished.connect(self._warn_about_versions)
+        self.editor_area.setup_page.check_again.connect(self.check_ramen_again)
+        self.editor_area.setup_page.tool_paths.connect(self.edit_tool_paths)
         self._update_activity()
 
     # Layout
@@ -546,6 +551,7 @@ class MainWindow(QMainWindow):
         self.problems.checker.shutdown()
         self.insight.inspector.shutdown()
         self.formatter.shutdown()
+        self.versions.shutdown()
         event.accept()
 
     # Questions to the user (the tests answer these themselves)
@@ -640,10 +646,32 @@ class MainWindow(QMainWindow):
         self.about_box = AboutBox(self)
         self.about_box.open()
 
+    def edit_tool_paths(self) -> None:
+        self.paths_dialog = ToolPathsDialog(self.tools, self)
+        self.paths_dialog.accepted.connect(self.check_tools)
+        self.paths_dialog.open()
+
     def check_tools(self) -> None:
-        """Say clearly when ramen or boxobox is not where it should be."""
+        """Say when ramen or boxobox is missing, and compare their versions."""
         problems = {tool: self.tools.problem(tool) for tool in REPOS}
         if missing := [text for text in problems.values() if text]:
             self.status_bar.set_note(missing[0].splitlines()[0])
-        if problems["ramen"]:  # boxobox is only needed for Build
-            self.show_error("\n\n".join(missing))
+        self.editor_area.set_ramen_missing(problems["ramen"])
+        if not problems["ramen"]:
+            self.versions.start()
+
+    def check_ramen_again(self) -> None:
+        """The button of the setup screen."""
+        self.check_tools()
+        if self.editor_area.ramen_missing:
+            self.status_bar.set_note("RAMEN was not found yet")
+            return
+        self.status_bar.set_note("RAMEN was found")
+        if editor := self.editor_area.current():
+            self.problems.check(editor, wait=0)
+            self.insight.ask(editor, wait=0)
+
+    def _warn_about_versions(self) -> None:
+        if warning := self.versions.warning:
+            self.status_bar.set_note(warning)
+            self.output_panel.message(warning, theme.RED)

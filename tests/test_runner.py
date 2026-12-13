@@ -82,14 +82,18 @@ def test_stop_kills_the_whole_group(qtbot):
     qtbot.waitUntil(lambda: not alive(child), timeout=10000)
 
 
-def test_paths(tmp_path):
+def test_paths(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     assert default_path("ramen", "linux").parts[-4:] == ("ramen-lang", ".venv", "bin", "ramen")
     assert default_path("boxobox", "win32").parts[-3:] == (".venv", "Scripts", "boxobox.exe")
     tools = Tools()
     tools.set_path("ramen", str(tmp_path / "missing"))
     assert "was not found" in tools.problem("ramen") and str(tmp_path) in tools.problem("ramen")
     tools.set_path("ramen", "")
-    assert tools.path("ramen") == default_path("ramen")
+    # Nothing is installed in this empty home: the first place that is looked at.
+    assert tools.path("ramen") == home / ".local" / "bin" / "ramen"
 
 
 def test_chosen_path_is_remembered(tmp_path):

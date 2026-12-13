@@ -61,3 +61,24 @@ def test_the_app_ends_in_order_when_killed(tmp_path):
         assert app.wait(timeout=20) == 0  # not -15: it closed its window and ended
     finally:
         app.kill()
+
+
+def test_files_and_folders_from_the_command_line(make_window, tmp_path, monkeypatch):
+    from studio.app import open_files
+
+    (tmp_path / "a b.rmn").write_text("print(1)\n", "utf-8")
+    (tmp_path / "sub").mkdir()
+    monkeypatch.chdir(tmp_path)
+    window = make_window()
+    open_files(window, ["a b.rmn", str(tmp_path / "sub"), "missing.rmn"])
+    assert window.editor_area.current().path == tmp_path / "a b.rmn"
+    assert window.folder == tmp_path / "sub"
+    assert "missing.rmn" in window.errors[-1]
+
+
+def test_the_self_test_builds_and_runs(examples, capfd):
+    from studio.app import main
+
+    assert main(["--self-test", str(examples / "compiled.rmn")]) == 0
+    assert capfd.readouterr().out.count("255") == 2  # ramen run, then the built program
+    assert main(["--self-test", str(examples / "compiled_error.rmn")]) == 1

@@ -107,6 +107,8 @@ QFrame[panel="true"] {{
     background: {PANEL}; border: {BORDER_WIDTH}px solid {BORDER}; border-radius: {RADIUS}px;
 }}
 
+#setupPage, #setupPage > QWidget, #setupContent {{ background: transparent; border: 0; }}
+
 QMenuBar {{ background: transparent; border: 0; font-size: {SMALL_SIZE}px; spacing: 6px; }}
 QMenuBar::item {{ background: transparent; padding: 5px 10px; border-radius: {RADIUS}px; }}
 QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {RAISED}; }}

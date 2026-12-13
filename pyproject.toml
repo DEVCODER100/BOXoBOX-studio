@@ -13,6 +13,7 @@ dependencies = ["PySide6-Essentials>=6.7"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-qt>=4.4"]
+package = ["pyinstaller==6.22.3"]
 
 [project.gui-scripts]
 boxobox-studio = "studio.app:main"
