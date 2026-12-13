@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import icons
-from .tools.config import REPOS, default_path
+from .tools.config import REPOS, found_path
 from .tools.runner import Result, Runner
 
 
@@ -23,9 +23,9 @@ class ToolPathsDialog(QDialog):
         layout = QVBoxLayout(self)
         self.fields: dict[str, QLineEdit] = {}
         for tool in REPOS:
-            layout.addWidget(QLabel(f"Path to {tool} (empty: the default)"))
+            layout.addWidget(QLabel(f"Path to {tool} (empty: found automatically)"))
             field = self.fields[tool] = QLineEdit(tools.chosen[tool])
-            field.setPlaceholderText(str(default_path(tool)))
+            field.setPlaceholderText(str(found_path(tool)))
             field.setAccessibleName(f"Path to {tool}")
             layout.addWidget(field)
         buttons = QDialogButtonBox(
