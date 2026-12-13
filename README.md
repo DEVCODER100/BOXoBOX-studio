@@ -68,12 +68,11 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
-The Studio looks for the tools here:
+The Studio looks for the tools in this order:
 
-    ~/Projects/ramen-lang/.venv/bin/ramen
-    ~/Projects/BOXoBOX/.venv/bin/boxobox
-
-Are yours somewhere else? Open `⋯` > About BOXoBOX > Tool paths.
+1. a path you chose: `⋯` > About BOXoBOX > Tool paths
+2. for `boxobox` the copy inside the packed app; for `ramen` `~/.local/bin/ramen`, then your `PATH`
+3. `~/Projects/ramen-lang/.venv/bin/ramen` and `~/Projects/BOXoBOX/.venv/bin/boxobox`
 
 ## Run
     cd ~/Projects/boxobox-studio

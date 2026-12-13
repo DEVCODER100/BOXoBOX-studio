@@ -65,6 +65,12 @@ def main(folder: Path, libraries: Path) -> int:
             shutil.copyfile(copyright_file, system / f"{package}.txt")
         else:
             unknown.append(library)
+    # Qt's wheel brings its own ICU. Its licence is the same as that of the system's ICU.
+    for copyright_file in Path("/usr/share/doc").glob("libicu[0-9]*/copyright"):
+        shutil.copyfile(copyright_file, system / "icu.txt")
+        break
+    else:
+        unknown.append("ICU (install a libicu package)")
     if unknown:
         print("No licence text found for:", *unknown, sep="\n  ", file=sys.stderr)
         return 1

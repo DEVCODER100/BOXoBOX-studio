@@ -1,5 +1,6 @@
 """The setup screen without RAMEN, and the version warning."""
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -89,3 +90,16 @@ def test_a_version_difference_is_warned_about(make_window, qtbot, tmp_path):
     qtbot.waitUntil(lambda: "Warning:" in window.about_box.text(), timeout=LIMIT)
     assert "RAMEN 0.10.0" in window.about_box.text()
     window.about_box.close()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="xdg-open")
+def test_the_link_opens_with_xdg_open(qtbot, tmp_path, monkeypatch):
+    from studio.panels.setup_page import RELEASES, open_url
+
+    opened = tmp_path / "opened"
+    opener = tmp_path / "xdg-open"
+    opener.write_text(f'#!/bin/sh\nprintf %s "$1" > "{opened}"\n', "utf-8")
+    opener.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    open_url(RELEASES)
+    qtbot.waitUntil(lambda: opened.is_file() and opened.read_text("utf-8") == RELEASES, timeout=LIMIT)

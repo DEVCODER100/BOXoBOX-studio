@@ -34,8 +34,7 @@ class Versions(QObject):
         self._answers: dict[str, str] = {}
 
     def start(self) -> None:
-        if self._runners:
-            return
+        self.shutdown()  # an older question, maybe about other paths
         self.lines, self._answers, self.warning = {}, {}, None
         asked = []
         for tool in ("ramen", "boxobox"):
