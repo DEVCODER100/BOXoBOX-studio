@@ -1,6 +1,7 @@
 """Run and Stop, with the real ramen command on the programs in conftest.py."""
 
 import shutil
+import subprocess
 import time
 
 import pytest
@@ -187,7 +188,11 @@ def test_missing_ramen(open_example, tmp_path):
 
 def test_about_shows_the_ramen_version(window, qtbot):
     window.actions_by_id["more.about"].trigger()
-    qtbot.waitUntil(lambda: "RAMEN 0.9.0" in window.about_box.text(), timeout=LIMIT)
+    # Whatever version is installed: ask it the same way a terminal would.
+    version = subprocess.run([window.tools.path("ramen"), "--version"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+    assert version.startswith("RAMEN ")
+    qtbot.waitUntil(lambda: version in window.about_box.text().splitlines(), timeout=LIMIT)
     assert "BOXoBOX Studio 0.1.0" in window.about_box.text()
     window.about_box.close()
 

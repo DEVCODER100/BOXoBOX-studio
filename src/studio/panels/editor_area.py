@@ -7,6 +7,7 @@ from .. import theme
 from ..editor.code_editor import CodeEditor
 from ..editor.find_bar import FindBar
 from ..widgets import button, label
+from .setup_page import SetupPage
 
 
 class EditorArea(QFrame):
@@ -46,9 +47,16 @@ class EditorArea(QFrame):
         self.find_bar = FindBar(self.current)
         layout.addWidget(self.find_bar)
 
+        self.ramen_missing = False
+        self.setup_banner = self._setup_banner()
+        layout.addWidget(self.setup_banner)
+
         self.stack = QStackedWidget()
         self.stack.addWidget(self._empty_page())
+        self.setup_page = SetupPage()
+        self.stack.addWidget(self.setup_page)
         layout.addWidget(self.stack, 1)
+        self.tabs.tabBarClicked.connect(self._leave_setup)
 
     def _empty_page(self) -> QWidget:
         page = QWidget()
@@ -58,6 +66,39 @@ class EditorArea(QFrame):
             layout.addWidget(label(text, tone="muted"), 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch()
         return page
+
+    def _setup_banner(self) -> QWidget:
+        """Above an open file, while ramen is missing."""
+        banner = QFrame()
+        row = QHBoxLayout(banner)
+        row.setContentsMargins(14, 6, 14, 6)
+        row.addWidget(label("RAMEN is not set up: Run, Check and Build need it.", tone="muted",
+                            size="small"))
+        row.addStretch()
+        self.setup_button = button("Set up RAMEN", "outline")
+        self.setup_button.clicked.connect(self.show_setup)
+        row.addWidget(self.setup_button)
+        banner.hide()
+        return banner
+
+    def set_ramen_missing(self, problem: str | None) -> None:
+        """`problem` says why ramen cannot be used; None: it can."""
+        showing = self.stack.currentWidget() is self.setup_page
+        self.ramen_missing = problem is not None
+        self.setup_page.problem.setText(problem or "")
+        self._show_current()
+        if showing and self.ramen_missing:
+            self.show_setup()
+
+    def show_setup(self) -> None:
+        self.find_bar.hide()
+        self.setup_banner.hide()
+        self.stack.setCurrentWidget(self.setup_page)
+
+    def _leave_setup(self, index: int) -> None:
+        """A click on the tab that is already chosen goes back to its file."""
+        if index >= 0 and self.stack.currentWidget() is self.setup_page:
+            self._show_current()
 
     def editors(self) -> list[CodeEditor]:
         return list(self._editors)
@@ -145,9 +186,12 @@ class EditorArea(QFrame):
 
     def _show_current(self, _index: int = 0) -> None:
         editor = self.current()
+        self.setup_banner.setVisible(self.ramen_missing and editor is not None)
         if editor is None:
             self.find_bar.hide()
             self.stack.setCurrentIndex(0)
+            if self.ramen_missing:
+                self.stack.setCurrentWidget(self.setup_page)
         else:
             self.stack.setCurrentWidget(editor)
             self.find_bar.count.setText("")

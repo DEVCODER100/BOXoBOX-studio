@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 from . import icons
 from .tools.config import REPOS, found_path
-from .tools.runner import Result, Runner
+from .versions import Versions
 
 
 class ToolPathsDialog(QDialog):
@@ -42,7 +42,7 @@ class ToolPathsDialog(QDialog):
 
 
 class AboutBox(QMessageBox):
-    """Asks ramen for its version while it is open."""
+    """Asks ramen and boxobox for their versions while it is open."""
 
     def __init__(self, window):
         super().__init__(window)
@@ -51,41 +51,18 @@ class AboutBox(QMessageBox):
         self.setIconPixmap(icons.logo_pixmap(48))
         self.addButton(QMessageBox.StandardButton.Ok)
         paths = self.addButton("Tool paths…", QMessageBox.ButtonRole.ActionRole)
-        paths.clicked.connect(self._edit_paths)
-        self.runner = Runner(self)
-        self._answer = ""
-        self.runner.output.connect(self._collect)
-        self.runner.finished.connect(self._version)
-        self.ask_version()
+        paths.clicked.connect(window.edit_tool_paths)
+        self.versions = Versions(window.tools, self)
+        self.versions.finished.connect(self._show)
+        self.setText(f"{window.about_text()}\n\nAsking for the versions…")
+        self.versions.start()
 
-    def _collect(self, text: str) -> None:
-        self._answer += text
-
-    def _show(self, version: str) -> None:
-        self.setText(f"{self.window.about_text()}\n\n{version}")
-
-    def ask_version(self) -> None:
-        if self.runner.is_running():
-            return
-        if problem := self.window.tools.problem("ramen"):
-            self._show(problem)
-            return
-        self._answer = ""
-        self._show("Asking ramen for its version…")
-        self.runner.start(self.window.tools.path("ramen"), ["--version"], report=False)
-
-    def _version(self, result: Result) -> None:
-        answer = self._answer.strip()
-        if result.exit_code == 0 and answer:
-            self._show(answer.splitlines()[0])
-        else:
-            self._show("ramen did not tell its version.")
-
-    def _edit_paths(self) -> None:
-        self.paths_dialog = ToolPathsDialog(self.window.tools, self.window)
-        self.paths_dialog.accepted.connect(self.window.check_tools)
-        self.paths_dialog.open()
+    def _show(self) -> None:
+        lines = [self.versions.lines[tool] for tool in ("ramen", "boxobox")]
+        if self.versions.warning:
+            lines.append(self.versions.warning)
+        self.setText("\n\n".join([self.window.about_text(), "\n".join(lines)]))
 
     def done(self, result: int) -> None:
-        self.runner.shutdown()
+        self.versions.shutdown()
         super().done(result)
